@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Movie Explorer — Temukan film terbaik dari seluruh dunia. Jelajahi tren, top rated, dan film terbaru. Powered by TMDB API.">
+    <title>Movie Explorer — Temukan Film Favoritmu</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Icons (Lucide) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dark-theme">
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="#" class="logo" onclick="window.router.navigate('home', { clearSearch: true }); return false;">
+                <i data-lucide="clapperboard"></i>
+                <span>MovieExplorer</span>
+            </a>
+
+            <div class="search-container-wrapper">
+                <div class="search-bar">
+                    <button id="searchIconBtn" class="search-icon-btn" aria-label="Cari film">
+                        <i data-lucide="search" class="search-icon"></i>
+                    </button>
+                    <input type="text" id="searchInput" placeholder="Cari film, genre, aktor..." autocomplete="off">
+                </div>
+                <!-- Suggestions Dropdown -->
+                <div id="searchSuggestions" class="search-suggestions-dropdown" style="display: none;"></div>
+            </div>
+
+            <div class="nav-links">
+                <button class="nav-link-btn" onclick="window.router.navigate('home', { clearSearch: true })" title="Beranda">
+                    <span>Home</span>
+                </button>
+                <button class="icon-btn theme-toggle-btn" id="themeToggle" title="Ganti Tema">
+                    <i data-lucide="sun" id="themeIcon"></i>
+                </button>
+            </div>
+
+            <!-- Hamburger Menu (Mobile) -->
+            <button class="hamburger-btn" id="hamburgerBtn" aria-label="Buka menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+        <!-- Mobile Search Bar (shown below navbar on mobile) -->
+        <div class="mobile-search-bar" id="mobileSearchBar">
+            <div class="search-bar">
+                <button class="search-icon-btn" aria-label="Cari">
+                    <i data-lucide="search" class="search-icon"></i>
+                </button>
+                <input type="text" id="mobileSearchInput" placeholder="Cari film, genre, aktor..." autocomplete="off">
+            </div>
+        </div>
+    </nav>
+
+    <!-- Mobile Menu Overlay -->
+    <div class="mobile-menu-overlay" id="mobileMenuOverlay"></div>
+
+    <!-- Mobile Drawer Menu -->
+    <div class="mobile-drawer" id="mobileDrawer">
+        <div class="mobile-drawer-header">
+            <span class="logo">
+                <i data-lucide="clapperboard"></i>
+                <span>MovieExplorer</span>
+            </span>
+            <button class="icon-btn" id="closeDrawerBtn" aria-label="Tutup menu">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <nav class="mobile-drawer-nav">
+            <button class="mobile-nav-item" onclick="window.router.navigate('home', { clearSearch: true }); window.closeMobileMenu();">
+                <i data-lucide="home"></i>
+                <span>Beranda</span>
+            </button>
+            <button class="mobile-nav-item theme-toggle-mobile" id="mobileThemeToggle">
+                <i data-lucide="sun" id="mobileThemeIcon"></i>
+                <span id="mobileThemeLabel">Mode Terang</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Main Content Area -->
+    <main id="app-content">
+        <!-- Views will be dynamically injected here -->
+    </main>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container"></div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-logo">
+                <i data-lucide="clapperboard"></i>
+                <span>MovieExplorer</span>
+            </div>
+            <p>&copy; 2026 MovieExplorer. Built by Muhammad Ramdan. Powered by TMDB API.</p>
+        </div>
+    </footer>
+
+    <!-- App Scripts (ES6 Modules) -->
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
