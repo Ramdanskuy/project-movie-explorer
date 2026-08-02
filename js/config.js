@@ -4,7 +4,7 @@
  */
 
 export const CONFIG = {
-    TMDB_TOKEN: "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI4OWI4MWNmZTAwNjMxNTFmZmQyZTc5ZjA2N2Q4NzA3YSIsIm5iZiI6MTc4MzUwMzA0MS4zNjA5OTk4LCJzdWIiOiI2YTRlMThjMTUwMTBkMDQ3YTkyNGE3NjAiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.CtokJE1jNyoRs5V15TV7WXnazOaSpkohl_uiDRgq8Uw",
+    TMDB_TOKEN: "",
     TMDB_BASE_URL: "https://api.themoviedb.org/3",
     TMDB_IMAGE_BASE: "https://image.tmdb.org/t/p/",
     DEBOUNCE_DELAY: 400,
