@@ -16,6 +16,9 @@ import { href, SERVICES } from "@/lib/query";
 import { field as paint, secondary } from "@/lib/styles";
 import { getPicks } from "@/lib/tmdb";
 
+/** Kepala halaman dan biografinya disimpan setelah kunjungan pertama. Minimal satu contoh wajib ada saat build. */
+export const generateStaticParams = () => [{ id: "525" }];
+
 type Props = PageProps<"/[lang]/person/[id]">;
 const PREVIEW = 10;
 
@@ -36,15 +39,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** Isi yang bergantung pada alamat dan cookie. Di sekitarnya, halaman bisa langsung tampil dari simpanan. */
+type PartProps = { person: Person; lang: Lang; searchParams: Props["searchParams"] };
+
+async function readView(person: Person, searchParams: Props["searchParams"]) {
+  const query = await searchParams;
+  return { newest: query.sort === "baru", only: person.works.find(({ field }) => FIELDS.includes(field) && field === query.work) };
+}
+
 /** Film orang ini yang bisa langsung diputar, tanpa yang sudah ditonton. Layanan pengguna didahulukan. */
-async function Tonight({ lang, ids }: { lang: Lang; ids: number[] }) {
+async function Tonight({ person, lang, searchParams }: PartProps) {
+  if ((await readView(person, searchParams)).only) return null;
   const jar = await cookies();
   const skip = new Set(parseIds(jar.get(SKIP_COOKIE)?.value).map(Number));
   const on = parseIds(jar.get(SERVICES_COOKIE)?.value);
   const mine = SERVICES.filter((s) => on.includes(s.id)).map((s) => s.name.toLowerCase());
   const own = (services: string[]) => Number(services.some((name) => mine.some((m) => name.toLowerCase().includes(m))));
 
-  const picks = (await getPicks(lang, ids.filter((id) => !skip.has(id)))).filter((film) => film.services.length > 0);
+  const picks = (await getPicks(lang, person.watchable.filter((id) => !skip.has(id)))).filter((film) => film.services.length > 0);
   const films = picks.sort((a, b) => own(b.services) - own(a.services)).slice(0, PREVIEW);
   if (films.length === 0) return null;
   const dict = t(lang).person;
@@ -57,48 +69,57 @@ async function Tonight({ lang, ids }: { lang: Lang; ids: number[] }) {
   );
 }
 
-async function Detail({ lang, params, searchParams }: { lang: Lang } & Pick<Props, "params" | "searchParams">) {
-  const person = await load(lang, params);
-  const query = await searchParams;
+async function Works({ person, lang, searchParams }: PartProps) {
+  const { newest, only } = await readView(person, searchParams);
   const dict = t(lang).person;
-  const newest = query.sort === "baru";
-  const only = person.works.find(({ field }) => FIELDS.includes(field) && field === query.work);
-  const works = only ? [only] : person.works;
   const base = `/${lang}/person/${person.id}`;
   const to = (change: { sort?: string; work?: string }) => href(base, { work: only?.field, sort: newest ? "baru" : undefined, ...change });
 
   return (
+    <div className="px-4 pt-12 sm:px-8">
+      {only && <Link href={href(base, { sort: newest ? "baru" : undefined })} className="mb-6 inline-block py-2 font-semibold underline">{dict.back(person.name)}</Link>}
+      <ChipGroup label={dict.sort}>
+        <Chip href={to({ sort: undefined })} active={!newest}>{dict.known}</Chip>
+        <Chip href={to({ sort: "baru" })} active={newest}>{dict.newest}</Chip>
+      </ChipGroup>
+      {(only ? [only] : person.works).map(({ field, list }) => {
+        const sorted = newest ? [...list].sort((a, b) => b.date.localeCompare(a.date)) : list;
+        const shown = only ? sorted : sorted.slice(0, PREVIEW);
+        return (
+          <section key={field} aria-labelledby={field} className="mt-10">
+            <h2 id={field} className="board mb-5 text-4xl uppercase">{field === "other" ? dict.departments[person.department] ?? dict.crew : dict.fields[field]}</h2>
+            <FilmGrid films={shown.map((work) => ({ ...work, note: note(work, lang) }))} lang={lang} stamped />
+            {list.length > shown.length && (
+              <Link href={to({ work: field })} className={`${secondary} mt-8 hover:bg-ink hover:text-ground`}>{dict.all(list.length)}</Link>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+async function Detail({ lang, params, searchParams }: { lang: Lang } & Pick<Props, "params" | "searchParams">) {
+  const person = await load(lang, params);
+  const { loading, person: dict } = t(lang);
+  const parts = { person, lang, searchParams };
+
+  return (
     <article>
       <Header person={person} lang={lang} />
-      {!only && person.watchable.length > 0 && (
-        <Suspense fallback={<GridSkeleton label={t(lang).loading} />}>
-          <Tonight lang={lang} ids={person.watchable} />
+      {person.watchable.length > 0 && (
+        <Suspense fallback={<GridSkeleton label={loading} />}>
+          <Tonight {...parts} />
         </Suspense>
       )}
-      {works.length === 0 && <p className="px-4 pt-12 text-lg text-muted sm:px-8">{dict.empty}</p>}
-      {works.length > 0 && (
-        <div className="px-4 pt-12 sm:px-8">
-          {only && <Link href={href(base, { sort: newest ? "baru" : undefined })} className="mb-6 inline-block py-2 font-semibold underline">{dict.back(person.name)}</Link>}
-          <ChipGroup label={dict.sort}>
-            <Chip href={to({ sort: undefined })} active={!newest}>{dict.known}</Chip>
-            <Chip href={to({ sort: "baru" })} active={newest}>{dict.newest}</Chip>
-          </ChipGroup>
-          {works.map(({ field, list }) => {
-            const sorted = newest ? [...list].sort((a, b) => b.date.localeCompare(a.date)) : list;
-            const shown = only ? sorted : sorted.slice(0, PREVIEW);
-            return (
-              <section key={field} aria-labelledby={field} className="mt-10">
-                <h2 id={field} className="board mb-5 text-4xl uppercase">{field === "other" ? dict.departments[person.department] ?? dict.crew : dict.fields[field]}</h2>
-                <FilmGrid films={shown.map((work) => ({ ...work, note: note(work, lang) }))} lang={lang} stamped />
-                {list.length > shown.length && (
-                  <Link href={to({ work: field })} className={`${secondary} mt-8 hover:bg-ink hover:text-ground`}>{dict.all(list.length)}</Link>
-                )}
-              </section>
-            );
-          })}
-        </div>
+      {person.works.length > 0 ? (
+        <Suspense fallback={<GridSkeleton label={loading} />}>
+          <Works {...parts} />
+        </Suspense>
+      ) : (
+        <p className="px-4 pt-12 text-lg text-muted sm:px-8">{dict.empty}</p>
       )}
-      {person.bio && !only && (
+      {person.bio && (
         <section aria-labelledby="tentang" className="px-4 pt-16 sm:px-8">
           <h2 id="tentang" className="board mb-5 text-4xl uppercase">{dict.about(person.name)}</h2>
           <p className="max-w-[65ch] leading-relaxed whitespace-pre-line">{person.bio}</p>

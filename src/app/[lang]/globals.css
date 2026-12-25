@@ -92,6 +92,8 @@ section:has(:focus-visible) > .countdown { animation-play-state: paused; }
 
 @keyframes wait { 50% { opacity: 0.45; } }
 .wait { animation: wait 1.4s ease-in-out infinite; }
+@keyframes late { from { opacity: 0; } }
+.late { animation: late 200ms 1s backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .repaint, .countdown { display: none; }

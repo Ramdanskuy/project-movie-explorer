@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FilmGrid } from "@/components/film-grid";
 import { SeriesPlan } from "@/components/series-plan";
 import { longDate, People, TitleDetails } from "@/components/title-details";
 import { Trailer } from "@/components/trailer";
-import { parseIds, TIME_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { parseSeriesTime } from "@/lib/query";
-import { getSeries } from "@/lib/series";
+import { getSeries, getTonightSeries } from "@/lib/series";
+
+/** Sama seperti halaman film: disimpan setelah kunjungan pertama, jadi tidak boleh membaca cookie. */
+export async function generateStaticParams() {
+  const { picks } = await getTonightSeries("id", { time: "120", on: [], set: 0 }, new Set());
+  return picks.map(({ id }) => ({ id: String(id) }));
+}
 
 type Params = PageProps<"/[lang]/series/[id]">["params"];
 
@@ -33,12 +36,11 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/series/[id
 
 async function Detail({ lang, params }: { lang: Lang; params: Params }) {
   const series = await load(lang, params);
-  const time = parseSeriesTime(parseIds((await cookies()).get(TIME_COOKIE)?.value)[0]);
   const { film, series: dict } = t(lang);
 
   return (
     <article>
-      <SeriesPlan series={series} lang={lang} minutes={time} airs={series.upcoming && (longDate(series.upcoming, lang) || null)}>
+      <SeriesPlan series={series} lang={lang} airs={series.upcoming && (longDate(series.upcoming, lang) || null)}>
         <TitleDetails
           item={series}
           lang={lang}

@@ -1,18 +1,20 @@
 "use client";
 
 import { Bookmark, BookmarkCheck, Check } from "lucide-react";
-import { useEffect, useState } from "react";
-import { TIME_COOKIE, writeIds } from "@/lib/cookies";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { readCookie, TIME_COOKIE, writeIds } from "@/lib/cookies";
 import { AHEAD, fit, LONGEST, sum, type Episode } from "@/lib/episodes";
 import { t, type Lang } from "@/lib/i18n";
 import { findFollowing, follow, refresh, restore, unfollow, useFollowingOrNull, type Following } from "@/lib/my-series";
-import { SERIES_TIMES } from "@/lib/query";
+import { parseSeriesTime, SERIES_TIMES, type SeriesTime } from "@/lib/query";
 import type { Series } from "@/lib/series";
 import { field, secondary, titleSize } from "@/lib/styles";
 import { Backdrop } from "./backdrop";
 import { EndTime, TimeBoard } from "./clock";
 import { NewStamp } from "./my-series";
 import { Poster } from "./poster";
+
+const useRememberedTime = () => useSyncExternalStore(() => () => {}, () => parseSeriesTime(readCookie(TIME_COOKIE)), () => parseSeriesTime(undefined));
 
 type Loaded = Record<number, Episode[] | "failed">;
 const ROWS = 12;
@@ -52,12 +54,14 @@ function lineUp({ season, episodes, index }: ReturnType<typeof locate>, seasons:
 }
 
 /** `airs` adalah tanggal tayang episode berikutnya yang sudah siap dibaca. */
-export function SeriesPlan({ series, lang, minutes, airs, children }: { series: Series; lang: Lang; minutes: string; airs: string | null; children: React.ReactNode }) {
+export function SeriesPlan({ series, lang, airs, children }: { series: Series; lang: Lang; airs: string | null; children: React.ReactNode }) {
   const { series: dict, film, filters, list, tonight, error } = t(lang);
   const { first, seasons } = series;
   const entries = useFollowingOrNull();
   const entry = entries?.find((e) => e.id === series.id && !e.hidden);
-  const [time, setTime] = useState(minutes);
+  const remembered = useRememberedTime();
+  const [picked, setTime] = useState<SeriesTime | null>(null);
+  const time = picked ?? remembered;
   const [loaded, setLoaded] = useState<Loaded>({ [first.number]: first.episodes });
   const [view, setView] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);

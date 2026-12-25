@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Suspense } from "react";
+import { preconnect } from "react-dom";
 import { EpisodeRunner } from "@/components/episode-runner";
 import { LangSwitch } from "@/components/lang-switch";
 import { NavLinks, NavLinksStatic } from "@/components/nav-links";
@@ -38,6 +39,7 @@ const themeScript = `try{var s=localStorage.getItem("movie-explorer:theme")}catc
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const lang = await getLang();
   const dict = t(lang);
+  preconnect("https://image.tmdb.org");
 
   return (
     <html lang={lang} className={`${archivo.variable} ${passion.variable}`} suppressHydrationWarning>

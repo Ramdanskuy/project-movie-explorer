@@ -39,6 +39,7 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Serial: yang dijawab adalah "cukup berapa episode malam ini". Setengah episode tidak dihitung, dan hitungannya memakai durasi tiap episode karena durasi rata-rata di TMDB sering kosong.
 - Kabar episode baru hanya untuk serial yang sudah habis ditonton, dan hanya di dalam aplikasi: tidak ada notifikasi. Serial yang terakhir ditonton tetap paling depan di Lanjutkan, disusul yang punya episode baru.
 - Halaman orang dimulai dari film yang bisa ditonton malam ini, baru daftar karyanya. Acara bincang tidak dihitung sebagai peran, dan peran singkat turun ke bawah.
+- Halaman film dan serial, serta kepala halaman orang, disimpan di server terdekat setelah kunjungan pertama supaya langsung tampil. Karena itu isinya tidak boleh bergantung pada cookie; yang khusus pengguna dibaca di browser atau dimuat terpisah.
 - Nonton bareng terbuka untuk siapa saja yang punya tautannya. Tidak ada nama atau akun, dan ruangnya terhapus setelah 24 jam.
 - "Suasana" bukan data TMDB; harus diterjemahkan dari genre atau kata kunci.
 

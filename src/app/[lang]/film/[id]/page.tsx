@@ -11,7 +11,16 @@ import { Trailer } from "@/components/trailer";
 import { field, titleSize } from "@/lib/styles";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { getFilm } from "@/lib/tmdb";
+import { getFilm, getTonight } from "@/lib/tmdb";
+
+/**
+ * Film di pilihan malam ini dibuat saat build. Film lain dibuat pada kunjungan pertama, lalu disimpan di server terdekat.
+ * Supaya itu bisa terjadi, halaman ini tidak boleh membaca cookie atau searchParams.
+ */
+export async function generateStaticParams() {
+  const { picks } = await getTonight("id", { on: [], set: 0 }, new Set());
+  return picks.map(({ id }) => ({ id: String(id) }));
+}
 
 type Params = PageProps<"/[lang]/film/[id]">["params"];
 

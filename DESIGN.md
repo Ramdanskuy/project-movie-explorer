@@ -63,7 +63,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 - **Sinkron** (`SyncPanel`): di bawah Watchlist, juga saat daftarnya masih kosong, karena perangkat baru dimulai dari situ. Kodenya tampil sebesar jam di baliho supaya mudah disalin dari layar lain.
 - **Orang** (`person/[id]`): baliho pendek dengan foto di kiri dan banner karya terkenalnya sebagai cetakan cat. Di hasil pencarian, orang tampil sebagai baris ringkas supaya poster film tidak terdorong jauh.
 - **Nonton bareng** (`Together`): daftar film di kiri, film teratas di kanan; di HP daftarnya lebih dulu, dan bilah film teratas menempel di tepi bawah layar sebagai jalan ke hasilnya. Baris yang ditandai diisi warna cat. Label "Teratas" menempel di poster supaya tinggi baris tidak berubah saat suara bergeser.
-- **Poster tanpa gambar:** judul film mengisi bidangnya.
+- **Poster tanpa gambar, gagal, atau lama dimuat:** judul film mengisi bidangnya.
 
 ## Gerak
 

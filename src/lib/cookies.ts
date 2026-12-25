@@ -13,8 +13,11 @@ export function writeIds(name: string, ids: (string | number)[]) {
   document.cookie = `${name}=${ids.join(".")}; path=/; max-age=${age}; samesite=lax`;
 }
 
+/** Isi cookie di browser. Halaman yang disimpan di server terdekat tidak bisa membacanya di server. */
+export const readCookie = (name: string) => document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+
 /** Safari menghapus cookie dari JavaScript setelah 7 hari, jadi masa berlakunya diperpanjang tiap kunjungan. */
 export function renewIds(name: string) {
-  const value = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+  const value = readCookie(name);
   if (value) writeIds(name, parseIds(value));
 }

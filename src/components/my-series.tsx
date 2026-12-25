@@ -59,7 +59,7 @@ export function ContinueSeries({ lang, minutes, expected }: { lang: Lang; minute
       <ul className="mt-4 grid gap-x-8 gap-y-3 lg:grid-cols-3">
         {entries?.map((entry) => (
           <li key={entry.id}>
-            <Link href={`/${lang}/series/${entry.id}`} className="relative grid h-24 grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-4 bg-panel pr-3 hover:bg-ink hover:text-ground">
+            <Link href={`/${lang}/series/${entry.id}`} prefetch={true} className="relative grid h-24 grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-4 bg-panel pr-3 hover:bg-ink hover:text-ground">
               <Poster src={entry.poster} title="" sizes="64px" className="h-24 w-16" />
               {entry.news && <NewStamp lang={lang} small className="absolute bottom-0 left-0 z-1" />}
               <span className="min-w-0">

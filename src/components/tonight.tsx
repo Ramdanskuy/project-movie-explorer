@@ -136,7 +136,11 @@ export function Tonight({ kind = "film", picks, lang, controls, more, together }
           </div>
           <div data-hold onClick={stop} className="grid grid-cols-[14.5rem_1fr] gap-x-4 sm:grid-cols-[17rem_1fr] md:block">
             <TimeBoard runtime={film.runtime} lang={lang} quiet={auto} />
-            <Poster src={film.poster} title={film.title} sizes="(min-width: 768px) 1px, 40vw" className="-mr-4 h-full max-h-80 min-h-44 max-[350px]:hidden sm:-mr-8 md:hidden" />
+            <div className="relative -mr-4 h-full max-h-80 min-h-44 max-[350px]:hidden sm:-mr-8 md:hidden">
+              {loaded.map((i) => (
+                <Poster key={picks[i].id} src={picks[i].poster} title={picks[i].title} sizes="(min-width: 768px) 1px, 40vw" eager className={`absolute! inset-0 ${i === index ? "" : "invisible"}`} />
+              ))}
+            </div>
           </div>
           <div className="flex flex-wrap gap-3">
             {several && (
@@ -154,7 +158,7 @@ export function Tonight({ kind = "film", picks, lang, controls, more, together }
               </div>
             )}
             <div data-hold onClick={stop} className="flex flex-wrap gap-3">
-              <Link href={`/${lang}/${kind}/${film.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
+              <Link href={`/${lang}/${kind}/${film.id}`} prefetch={true} className={`${secondary} hover:bg-on-field hover:text-field`}>
                 {words.detail}
                 <ArrowRight className="size-5" aria-hidden />
               </Link>
