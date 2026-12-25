@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, Share2 } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Share2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import type { Votes } from "@/lib/room";
@@ -153,7 +153,7 @@ export function Together({ films, lang, code, initial, initialMine }: {
                   type="button"
                   aria-pressed={chosen}
                   onClick={() => toggle(film.id)}
-                  className={`${field(i)} grid w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 text-left hover:bg-panel aria-pressed:bg-field aria-pressed:text-on-field`}
+                  className={`${field(i)} grid w-full scroll-mb-24 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 text-left hover:bg-panel aria-pressed:bg-field aria-pressed:text-on-field`}
                 >
                   <span className="relative self-stretch">
                     <Poster src={film.poster} title="" sizes="64px" className="h-full min-h-24 w-16" />
@@ -174,10 +174,29 @@ export function Together({ films, lang, code, initial, initialMine }: {
             );
           })}
         </ul>
+
+        {/* Di HP hasilnya ada di bawah daftar. Bilah ini menempel di tepi bawah layar selama daftarnya terlihat. */}
+        {leader && (
+          <a
+            href="#hasil"
+            className={`${field(films.indexOf(leader))} sticky bottom-0 z-1 -mx-4 -mb-8 flex min-h-16 items-center gap-4 border-t-2 border-ground bg-field px-4 py-3 text-on-field sm:-mx-8 sm:-mb-12 sm:px-8 lg:hidden`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">
+                {top.length > 1 ? words.tied : words.leading} · {most} {words.of} {voters} {voters === 1 ? words.person : words.people}
+              </span>
+              <span className="board mt-1 block truncate text-xl uppercase">{leader.title}</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 font-semibold">
+              {words.result}
+              <ArrowDown className="size-5" aria-hidden />
+            </span>
+          </a>
+        )}
       </section>
 
       {leader ? (
-        <section aria-labelledby="teratas" className={`${field(films.indexOf(leader))} relative isolate bg-field text-on-field`}>
+        <section id="hasil" aria-labelledby="teratas" className={`${field(films.indexOf(leader))} relative isolate bg-field text-on-field`}>
           <div className="relative flex flex-col gap-8 px-4 py-8 sm:px-8 sm:py-12 lg:sticky lg:top-0 lg:min-h-[calc(100dvh-4rem)] lg:justify-between">
             <Backdrop key={leader.id} src={leader.backdrop} />
             <div aria-live="polite">
