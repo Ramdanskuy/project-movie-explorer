@@ -8,6 +8,7 @@ export function NavLinksStatic({ lang, path }: { lang: Lang; path?: string }) {
   const { nav } = t(lang);
   const items = [
     [`/${lang}`, nav.tonight],
+    [`/${lang}/series`, nav.series],
     [`/${lang}/explore`, nav.explore],
     [`/${lang}/watchlist`, nav.watchlist],
   ];

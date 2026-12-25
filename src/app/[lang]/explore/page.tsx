@@ -5,32 +5,83 @@ import { Chip, ChipGroup } from "@/components/chip";
 import { FilmGrid, GridSkeleton } from "@/components/film-grid";
 import { secondary } from "@/lib/styles";
 import { SearchForm } from "@/components/search-form";
-import { GENRES, t, type Lang } from "@/lib/i18n";
+import { GENRES, t, TV_GENRES, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { href, parseExplore, SORTS, type ExploreQuery } from "@/lib/query";
-import { getExplore } from "@/lib/tmdb";
+import { href, KINDS, parseExplore, parseKind, SORTS, type ExploreQuery, type Kind } from "@/lib/query";
+import { getExplore, type FilmCard } from "@/lib/tmdb";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: t(await getLang()).explore.title };
+  return { title: t(await getLang()).nav.explore };
 }
 
-async function Results({ lang, searchParams }: { lang: Lang; searchParams: PageProps<"/[lang]/explore">["searchParams"] }) {
-  const query = parseExplore(await searchParams);
-  const { q, sort, genre } = query;
-  const { films, page, pages } = await getExplore(lang, query);
+function Nothing({ lang }: { lang: Lang }) {
   const dict = t(lang).explore;
-  const to = (change: Partial<ExploreQuery>) => href(`/${lang}/explore`, q ? { q, ...change } : { sort, genre, ...change });
+  return (
+    <div className="py-8">
+      <h2 className="board text-3xl uppercase">{dict.empty}</h2>
+      <p className="mt-3 text-lg text-muted">{dict.emptyBody}</p>
+    </div>
+  );
+}
+
+const PREVIEW = 10;
+
+/** Pencarian memeriksa film dan serial sekaligus, jadi pengguna tidak perlu tahu jenisnya lebih dulu. */
+async function SearchResults({ lang, q }: { lang: Lang; q: string }) {
+  const dict = t(lang).explore;
+  const found = await Promise.all(KINDS.map(async (kind) => ({ kind, ...(await getExplore(lang, { kind, q, sort: "populer", page: 1 })) })));
+  const same = (films: FilmCard[]) => films.some((film) => film.title.toLowerCase() === q.toLowerCase());
+  const filled = found.filter(({ films }) => films.length > 0);
+  // Serial naik ke atas hanya bila judulnya persis dan tidak ada film dengan judul itu.
+  if (filled.length > 1 && !same(filled[0].films) && same(filled[1].films)) filled.reverse();
+  const all = (kind: Kind) => href(`/${lang}/explore`, { q, kind });
 
   return (
     <div className="px-4 pt-8 sm:px-8 sm:pt-12">
-      <h1 className="board text-5xl uppercase wrap-break-word sm:text-7xl">{q ? `${dict.results} “${q}”` : dict.title}</h1>
+      <h1 className="board text-5xl uppercase wrap-break-word sm:text-7xl">{dict.results} “{q}”</h1>
+      <div className="mt-6 max-w-xl lg:hidden">
+        <SearchForm key={q} lang={lang} initial={q} />
+      </div>
+      <Link href={`/${lang}/explore`} className="mt-4 inline-block py-2 font-semibold underline">{dict.clear}</Link>
+      {filled.length === 0 && <Nothing lang={lang} />}
+      {filled.map(({ kind, films, pages }) => (
+        <section key={kind} aria-labelledby={kind} className="mt-10">
+          <h2 id={kind} className="board mb-5 text-4xl uppercase">{dict.kinds[kind]}</h2>
+          <FilmGrid films={films.slice(0, PREVIEW)} lang={lang} kind={kind} />
+          {(films.length > PREVIEW || pages > 1) && <Link href={all(kind)} className={`${secondary} mt-8 hover:bg-ink hover:text-ground`}>{dict.allOf[kind]}</Link>}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+async function Results({ lang, searchParams }: { lang: Lang; searchParams: PageProps<"/[lang]/explore">["searchParams"] }) {
+  const params = await searchParams;
+  const query = parseExplore(params);
+  const { q, sort, genre } = query;
+  const dict = t(lang).explore;
+  if (q && !parseKind(params)) return <SearchResults lang={lang} q={q} />;
+
+  const { films, page, pages } = await getExplore(lang, query);
+  // Film adalah jenis bawaan saat menjelajah, tetapi pencarian tanpa jenis berarti keduanya.
+  const kind = query.kind === "film" && !q ? undefined : query.kind;
+  const to = (change: Partial<ExploreQuery>) => href(`/${lang}/explore`, q ? { q, kind, ...change } : { kind, sort, genre, ...change });
+
+  return (
+    <div className="px-4 pt-8 sm:px-8 sm:pt-12">
+      <h1 className="board text-5xl uppercase wrap-break-word sm:text-7xl">{q ? `${dict.results} “${q}”` : query.kind === "series" ? dict.seriesTitle : dict.title}</h1>
       <div className="mt-6 max-w-xl lg:hidden">
         <SearchForm key={q} lang={lang} initial={q} />
       </div>
       {q ? (
-        <Link href={`/${lang}/explore`} className="mt-4 inline-block py-2 font-semibold underline">{dict.clear}</Link>
+        <Link href={href(`/${lang}/explore`, { q })} className="mt-4 inline-block py-2 font-semibold underline">{dict.both}</Link>
       ) : (
         <div className="mt-8 grid gap-6">
+          <ChipGroup label={dict.kind}>
+            {KINDS.map((item) => (
+              <Chip key={item} href={href(`/${lang}/explore`, { kind: item === "film" ? undefined : item, sort })} active={query.kind === item}>{dict.kinds[item]}</Chip>
+            ))}
+          </ChipGroup>
           <ChipGroup label={dict.sort}>
             {SORTS.map((item) => (
               <Chip key={item} href={to({ sort: item, genre: item === "tren" ? undefined : genre })} active={sort === item}>{dict.sorts[item]}</Chip>
@@ -38,7 +89,7 @@ async function Results({ lang, searchParams }: { lang: Lang; searchParams: PageP
           </ChipGroup>
           <ChipGroup label={dict.genre}>
             <Chip href={to({ genre: undefined })} active={!genre}>{dict.all}</Chip>
-            {Object.entries(GENRES).map(([id, name]) => (
+            {Object.entries(query.kind === "series" ? TV_GENRES : GENRES).map(([id, name]) => (
               <Chip key={id} href={to({ genre: Number(id), sort: sort === "tren" ? "populer" : sort })} active={genre === Number(id)}>{name[lang]}</Chip>
             ))}
           </ChipGroup>
@@ -46,14 +97,7 @@ async function Results({ lang, searchParams }: { lang: Lang; searchParams: PageP
       )}
 
       <div className="mt-10">
-        {films.length > 0 ? (
-          <FilmGrid films={films} lang={lang} />
-        ) : (
-          <div className="py-8">
-            <h2 className="board text-3xl uppercase">{dict.empty}</h2>
-            <p className="mt-3 text-lg text-muted">{dict.emptyBody}</p>
-          </div>
-        )}
+        {films.length > 0 ? <FilmGrid films={films} lang={lang} kind={query.kind} /> : <Nothing lang={lang} />}
       </div>
 
       {pages > 1 && (

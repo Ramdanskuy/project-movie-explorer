@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { FilmGrid } from "@/components/film-grid";
+import { SeriesPlan } from "@/components/series-plan";
+import { longDate, TitleDetails } from "@/components/title-details";
+import { Trailer } from "@/components/trailer";
+import { parseIds, TIME_COOKIE } from "@/lib/cookies";
+import { t, type Lang } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
+import { parseSeriesTime } from "@/lib/query";
+import { getSeries } from "@/lib/series";
+
+type Params = PageProps<"/[lang]/series/[id]">["params"];
+
+async function load(lang: Lang, params: Params) {
+  const { id } = await params;
+  const series = /^\d{1,9}$/.test(id) ? await getSeries(lang, Number(id)) : null;
+  if (!series) notFound();
+  return series;
+}
+
+export async function generateMetadata({ params }: PageProps<"/[lang]/series/[id]">): Promise<Metadata> {
+  const series = await load(await getLang(), params);
+  const title = series.year ? `${series.title} (${series.year})` : series.title;
+  return {
+    title,
+    description: series.overview.slice(0, 160),
+    openGraph: { title, images: series.poster ? [`https://image.tmdb.org/t/p/w780${series.poster}`] : [] },
+  };
+}
+
+async function Detail({ lang, params }: { lang: Lang; params: Params }) {
+  const series = await load(lang, params);
+  const time = parseSeriesTime(parseIds((await cookies()).get(TIME_COOKIE)?.value)[0]);
+  const { film, series: dict } = t(lang);
+
+  return (
+    <article>
+      <SeriesPlan series={series} lang={lang} minutes={time}>
+        <TitleDetails
+          item={series}
+          lang={lang}
+          facts={[
+            [dict.creators, series.creators.join(", ")],
+            [film.cast, series.cast.join(", ")],
+            [film.genres, series.genres.join(", ")],
+            [dict.firstAired, longDate(series.release, lang)],
+          ]}
+        />
+      </SeriesPlan>
+      {series.trailer && (
+        <section aria-labelledby="trailer" className="px-4 pt-16 sm:px-8">
+          <h2 id="trailer" className="board mb-5 text-4xl uppercase">{film.trailerTitle}</h2>
+          <Trailer videoKey={series.trailer} title={series.title} lang={lang} />
+        </section>
+      )}
+      {series.similar.length > 0 && (
+        <section aria-labelledby="serupa" className="px-4 pt-16 sm:px-8">
+          <h2 id="serupa" className="board mb-5 text-4xl uppercase">{dict.similar}</h2>
+          <FilmGrid films={series.similar} lang={lang} kind="series" />
+        </section>
+      )}
+    </article>
+  );
+}
+
+export default async function Page({ params }: PageProps<"/[lang]/series/[id]">) {
+  const lang = await getLang();
+  return (
+    <Suspense fallback={<div role="status" aria-label={t(lang).loading} className="wait min-h-dvh bg-line" />}>
+      <Detail lang={lang} params={params} />
+    </Suspense>
+  );
+}

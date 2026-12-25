@@ -8,6 +8,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
+- **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
 - **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Tanpa akun.
 - **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
@@ -49,6 +50,9 @@ Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu pe
 | `src/app/[lang]` | Halaman untuk setiap bahasa |
 | `src/components` | Komponen tampilan |
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
+| `src/lib/series.ts` | Data serial dari TMDB; durasi dihitung per episode |
+| `src/lib/episodes.ts` | Hitungan berapa episode yang muat |
+| `src/lib/my-series.ts` | Serial yang diikuti dan episode berikutnya, tersimpan di perangkat |
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
 | `src/lib/access.ts` | Kode akses untuk asisten |
 | `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, dan mencatat suara di Redis |

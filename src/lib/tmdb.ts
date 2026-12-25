@@ -3,10 +3,10 @@ import { cacheLife } from "next/cache";
 import { GENRES, type Lang } from "./i18n";
 import { SERVICES, type ExploreQuery, type Mood, type TonightQuery } from "./query";
 
-const REGION = "ID";
+export const REGION = "ID";
 // Judul selalu diminta dalam bahasa Inggris. Tanpa terjemahan Indonesia, TMDB memberi judul
 // dalam bahasa asli filmnya, yang sering tidak dikenal penonton di sini.
-const LANGUAGE = "en-US";
+export const LANGUAGE = "en-US";
 const SET_SIZE = 10;
 const MIN_PICKS = 5;
 const MAX_SETS = 6;
@@ -20,7 +20,7 @@ const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
   mikir: { with: "9648|878|99", without: "27,35,10751" },
 };
 
-type Raw = {
+export type Raw = {
   id: number;
   title: string;
   original_title: string;
@@ -34,21 +34,27 @@ type Raw = {
   adult?: boolean;
   genre_ids?: number[];
 };
+export type RawSeries = Omit<Raw, "title" | "original_title" | "release_date"> & { name: string; original_name: string; first_air_date?: string };
 type RawPage = { results: Raw[]; total_pages: number; total_results: number };
 type RawProvider = { provider_id: number; provider_name: string };
 type RawOffers = { link?: string } & Partial<Record<"flatrate" | "free" | "ads" | "rent" | "buy", RawProvider[]>>;
-type RawDetail = Raw & {
-  runtime: number | null;
+/** Bagian detail yang bentuknya sama untuk film dan serial. */
+export type RawExtras = {
   genres: { id: number; name: string }[];
-  credits: { cast: { name: string }[]; crew: { name: string; job: string }[] };
   videos: { results: { key: string; site: string; type: string; official: boolean; iso_639_1: string }[] };
-  recommendations: { results: Raw[] };
   translations: { translations: { iso_639_1: string; data: { overview: string } }[] };
   "watch/providers": { results: Record<string, RawOffers> };
 };
+type RawDetail = Raw & RawExtras & {
+  runtime: number | null;
+  credits: { cast: { name: string }[]; crew: { name: string; job: string }[] };
+  recommendations: { results: Raw[] };
+};
 
 export type FilmCard = { id: number; title: string; year: string; poster: string | null; rating: number | null };
-export type Pick = FilmCard & { backdrop: string | null; runtime: number | null; overview: string; genres: string[]; services: string[]; reason?: string };
+/** Hanya untuk serial: episode yang muat malam ini. `runtime` film lalu berisi jumlah durasinya. */
+export type Plan = { count: number; seasons: number; season: number; from: number; each: number; ahead: (number | null)[] };
+export type Pick = FilmCard & { backdrop: string | null; runtime: number | null; overview: string; genres: string[]; services: string[]; reason?: string; plan?: Plan };
 export type Film = Pick & {
   votes: number;
   overviewInEnglish: boolean;
@@ -64,7 +70,7 @@ export type FilmPage = { films: FilmCard[]; page: number; pages: number };
 class TmdbError extends Error {}
 
 /** Mengembalikan null untuk 404. Kegagalan lain dilempar supaya tidak ikut tersimpan di cache. */
-async function tmdb<T>(path: string, params: Record<string, string | number | undefined>): Promise<T | null> {
+export async function tmdb<T>(path: string, params: Record<string, string | number | undefined>): Promise<T | null> {
   const token = process.env.TMDB_TOKEN;
   if (!token) throw new TmdbError("TMDB_TOKEN belum diisi. Lihat .env.example.");
 
@@ -88,7 +94,7 @@ async function tmdb<T>(path: string, params: Record<string, string | number | un
   }
 }
 
-const toCard = (raw: Raw, lang: Lang): FilmCard => ({
+export const toCard = (raw: Raw, lang: Lang): FilmCard => ({
   id: raw.id,
   title: lang === "id" && raw.original_language === "id" ? raw.original_title : raw.title || raw.original_title,
   year: raw.release_date?.slice(0, 4) ?? "",
@@ -96,7 +102,21 @@ const toCard = (raw: Raw, lang: Lang): FilmCard => ({
   rating: raw.vote_count > 0 ? raw.vote_average : null,
 });
 
+export const asFilm = ({ name, original_name, first_air_date, ...raw }: RawSeries): Raw => ({ ...raw, title: name, original_title: original_name, release_date: first_air_date });
+
 const names = (list?: RawProvider[]) => (list ?? []).map((p) => p.provider_name);
+
+export function readOffers(raw: RawExtras) {
+  const offers = raw["watch/providers"].results[REGION] ?? {};
+  const free = [...new Set([...names(offers.free), ...names(offers.ads)])];
+  const stream = names(offers.flatrate);
+  return { offers: { link: offers.link, stream, free, rent: names(offers.rent), buy: names(offers.buy) }, services: [...stream, ...free] };
+}
+
+export function readTrailer(raw: RawExtras) {
+  const trailers = raw.videos.results.filter((v) => v.site === "YouTube" && v.type === "Trailer");
+  return (trailers.find((v) => v.official) ?? trailers[0])?.key;
+}
 
 export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
   "use cache";
@@ -110,10 +130,6 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
   if (!raw) return null;
 
   const local = raw.translations.translations.find((tr) => tr.iso_639_1 === lang)?.data.overview;
-  const offers = raw["watch/providers"].results[REGION] ?? {};
-  const free = [...new Set([...names(offers.free), ...names(offers.ads)])];
-  const stream = names(offers.flatrate);
-  const trailers = raw.videos.results.filter((v) => v.site === "YouTube" && v.type === "Trailer");
 
   return {
     ...toCard(raw, lang),
@@ -126,9 +142,8 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
     genres: raw.genres.map((g) => GENRES[g.id]?.[lang] ?? g.name),
     directors: raw.credits.crew.filter((c) => c.job === "Director").map((c) => c.name),
     cast: raw.credits.cast.slice(0, 6).map((c) => c.name),
-    trailer: (trailers.find((v) => v.official) ?? trailers[0])?.key,
-    services: [...stream, ...free],
-    offers: { link: offers.link, stream, free, rent: names(offers.rent), buy: names(offers.buy) },
+    trailer: readTrailer(raw),
+    ...readOffers(raw),
     similar: raw.recommendations.results.slice(0, 10).map((item) => toCard(item, lang)),
   };
 }
@@ -166,30 +181,38 @@ async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, pa
 }
 
 /**
- * Pilihan malam ini tanpa film di `skip` (sudah ditonton atau disembunyikan). Bila sisanya terlalu sedikit, set berikutnya ikut diambil.
- * `next` adalah set untuk "pilihan baru", atau null bila filmnya sudah habis.
+ * Satu set pilihan tanpa ID di `skip` (sudah ditonton atau disembunyikan). Bila sisanya terlalu sedikit, set berikutnya ikut diambil.
+ * `load` mengembalikan null untuk judul yang tidak cocok. `next` adalah set untuk "pilihan baru", atau null bila sudah habis.
  */
-export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, skip: Set<number>): Promise<{ picks: Pick[]; next: number | null }> {
-  const limit = Number(filters.time ?? Infinity);
+export async function collect(
+  set: number,
+  skip: Set<number>,
+  discover: (page: number) => Promise<{ ids: number[]; total: number }>,
+  load: (id: number) => Promise<Pick | null>,
+): Promise<{ picks: Pick[]; next: number | null }> {
   const picks: Pick[] = [];
   let next: number | null = set;
 
   for (let tries = 0; next !== null && tries < MAX_SETS && picks.length < MIN_PICKS; tries++) {
     // Satu halaman TMDB dibagi menjadi dua set pilihan.
-    const { ids, total } = await discoverTonight(filters, Math.floor(next / 2) + 1);
+    const { ids, total } = await discover(Math.floor(next / 2) + 1);
     const offset = (next % 2) * SET_SIZE;
     const fresh = ids.slice(offset, offset + SET_SIZE).filter((id) => !skip.has(id) && !picks.some((p) => p.id === id));
 
-    // Daftar TMDB tidak memuat durasi dan layanan, jadi detail tiap film perlu diambil.
-    const films = await Promise.all(fresh.map((id) => getFilm(lang, id)));
-    for (const film of films) {
-      // Filter durasi TMDB ikut mencocokkan versi rilis lain, jadi durasinya diperiksa lagi di sini.
-      if (!film || (filters.time && (film.runtime === null || film.runtime > limit))) continue;
-      picks.push(toPick(film));
-    }
+    // Daftar TMDB tidak memuat durasi dan layanan, jadi detail tiap judul perlu diambil.
+    picks.push(...(await Promise.all(fresh.map(load))).filter((pick) => pick !== null));
     next = (next + 1) * SET_SIZE < total ? next + 1 : null;
   }
   return { picks, next };
+}
+
+export function getTonight(lang: Lang, { set, ...filters }: TonightQuery, skip: Set<number>) {
+  const limit = Number(filters.time ?? Infinity);
+  return collect(set, skip, (page) => discoverTonight(filters, page), async (id) => {
+    const film = await getFilm(lang, id);
+    // Filter durasi TMDB ikut mencocokkan versi rilis lain, jadi durasinya diperiksa lagi di sini.
+    return !film || (filters.time && (film.runtime === null || film.runtime > limit)) ? null : toPick(film);
+  });
 }
 
 /** Permintaan bebas yang sudah diterjemahkan menjadi saringan. */
@@ -280,25 +303,30 @@ export async function getCandidates(lang: Lang, wish: Wish, skip: Set<number>): 
   return { films, reach };
 }
 
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+export const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-export async function getExplore(lang: Lang, { q, sort, genre, page }: ExploreQuery): Promise<FilmPage> {
+export async function getExplore(lang: Lang, { kind, q, sort, genre, page }: ExploreQuery): Promise<FilmPage> {
   "use cache";
   cacheLife("hours");
 
+  type AnyPage = Omit<RawPage, "results"> & { results: (Raw | RawSeries)[] };
+  const type = kind === "series" ? "tv" : "movie";
+  const date = kind === "series" ? "first_air_date" : "primary_release_date";
   const base = { language: LANGUAGE, include_adult: "false", page };
   const discover = (params: Record<string, string | number | undefined>) =>
-    tmdb<RawPage>("/discover/movie", { ...base, with_genres: genre, ...params });
+    tmdb<AnyPage>(`/discover/${type}`, { ...base, with_genres: genre, ...params });
 
-  let raw: RawPage | null;
-  if (q) raw = await tmdb<RawPage>("/search/movie", { ...base, query: q });
-  else if (sort === "tren") raw = await tmdb<RawPage>("/trending/movie/week", base);
+  let raw: AnyPage | null;
+  if (q) raw = await tmdb<AnyPage>(`/search/${type}`, { ...base, query: q });
+  else if (sort === "tren") raw = await tmdb<AnyPage>(`/trending/${type}/week`, base);
   else if (sort === "rating") raw = await discover({ sort_by: "vote_average.desc", "vote_count.gte": 1000 });
   else if (sort === "baru")
-    raw = await discover({ sort_by: "primary_release_date.desc", "primary_release_date.lte": day(0), "vote_count.gte": 20 });
+    raw = await discover({ sort_by: `${date}.desc`, [`${date}.lte`]: day(0), "vote_count.gte": 20 });
+  else if (sort === "segera" && kind === "series")
+    raw = await discover({ sort_by: "popularity.desc", "first_air_date.gte": day(1), "first_air_date.lte": day(180) });
   else if (sort === "segera")
     raw = await discover({ sort_by: "popularity.desc", region: REGION, "release_date.gte": day(1), "release_date.lte": day(180), with_release_type: "2|3" });
   else raw = await discover({ sort_by: "popularity.desc" });
 
-  return { films: (raw?.results ?? []).map((item) => toCard(item, lang)), page, pages: Math.min(raw?.total_pages ?? 0, 500) };
+  return { films: (raw?.results ?? []).map((item) => toCard("name" in item ? asFilm(item) : item, lang)), page, pages: Math.min(raw?.total_pages ?? 0, 500) };
 }

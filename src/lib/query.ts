@@ -1,8 +1,10 @@
-import { GENRES } from "./i18n";
+import { GENRES, TV_GENRES } from "./i18n";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 export const TIMES = ["90", "120", "150"] as const;
+export const SERIES_TIMES = ["60", "120", "180"] as const;
+export const KINDS = ["film", "series"] as const;
 export const MOODS = ["santai", "seru", "tegang", "haru", "mikir"] as const;
 export const SORTS = ["tren", "populer", "rating", "baru", "segera"] as const;
 
@@ -17,11 +19,14 @@ export const SERVICES = [
 ] as const;
 
 export type Time = (typeof TIMES)[number];
+export type SeriesTime = (typeof SERIES_TIMES)[number];
+export type Kind = (typeof KINDS)[number];
 export type Mood = (typeof MOODS)[number];
 export type Sort = (typeof SORTS)[number];
 
 export type TonightQuery = { time?: Time; mood?: Mood; on: string[]; set: number };
-export type ExploreQuery = { q: string; sort: Sort; genre?: number; page: number };
+export type SeriesQuery = Omit<TonightQuery, "time"> & { time: SeriesTime };
+export type ExploreQuery = { kind: Kind; q: string; sort: Sort; genre?: number; page: number };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 const pick = <T extends string>(list: readonly T[], value: string | undefined) => list.find((item) => item === value);
@@ -42,11 +47,22 @@ export function parseTonight(params: SearchParams, remembered: string[]): Tonigh
   };
 }
 
+export const parseSeriesTime = (value: string | undefined): SeriesTime => pick(SERIES_TIMES, value) ?? "120";
+
+/** Jumlah episode selalu bergantung pada waktu, jadi waktunya tidak bisa "bebas". */
+export function parseSeries(params: SearchParams, remembered: string[], time: string | undefined): SeriesQuery {
+  return { ...parseTonight(params, remembered), time: parseSeriesTime(one(params.time) ?? time) };
+}
+
+export const parseKind = (params: SearchParams) => pick(KINDS, one(params.kind));
+
 export function parseExplore(params: SearchParams): ExploreQuery {
+  const kind = parseKind(params) ?? "film";
   const genre = Number(one(params.genre));
-  const validGenre = genre in GENRES ? genre : undefined;
+  const validGenre = genre in (kind === "series" ? TV_GENRES : GENRES) ? genre : undefined;
   const sort = pick(SORTS, one(params.sort)) ?? (validGenre ? "populer" : "tren");
   return {
+    kind,
     q: (one(params.q) ?? "").trim().slice(0, 100),
     // Daftar tren TMDB tidak bisa disaring per genre.
     genre: sort === "tren" ? undefined : validGenre,
@@ -63,5 +79,5 @@ export function href(path: string, params: Record<string, string | number | unde
 }
 
 // "semua" ditulis jelas di URL supaya tidak tertukar dengan layanan yang diingat.
-export const tonightHref = (lang: string, { time, mood, on, set }: TonightQuery) =>
-  href(`/${lang}`, { time, mood, on: on.join(",") || "semua", set });
+export const tonightHref = (lang: string, { time, mood, on, set }: TonightQuery | SeriesQuery, path = "") =>
+  href(`/${lang}${path}`, { time, mood, on: on.join(",") || "semua", set });

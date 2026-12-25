@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           <Link href={`/${lang}`} className="board py-2 text-2xl uppercase sm:text-[1.75rem]">
             Movie Explorer
           </Link>
-          <nav aria-label={dict.nav.label} className="order-last flex w-full gap-4 sm:gap-6 lg:order-none lg:w-auto">
+          <nav aria-label={dict.nav.label} className="order-last flex w-full gap-4 max-[350px]:gap-2.5 max-[350px]:text-sm sm:gap-6 lg:order-none lg:w-auto">
             <Suspense fallback={<NavLinksStatic lang={lang} />}>
               <NavLinks lang={lang} />
             </Suspense>

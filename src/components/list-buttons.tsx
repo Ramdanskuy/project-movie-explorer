@@ -3,6 +3,8 @@
 import { Bookmark, BookmarkCheck, Eye, EyeOff } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { secondary } from "@/lib/styles";
+import { follow, unfollow, useFollowing } from "@/lib/my-series";
+import type { Pick, Plan } from "@/lib/tmdb";
 import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
 
 type Props = { film: Omit<Entry, "seen">; lang: Lang };
@@ -14,6 +16,19 @@ export function SaveButton({ film, lang }: Props) {
   const Icon = saved ? BookmarkCheck : Bookmark;
   return (
     <button type="button" aria-pressed={saved} onClick={() => (saved ? removeEntry(film.id) : saveEntry(film, false))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>
+      <Icon className="size-5" aria-hidden />
+      {saved ? dict.saved : dict.save}
+    </button>
+  );
+}
+
+/** Menyimpan serial berarti mengikutinya mulai dari episode pertama. */
+export function FollowButton({ series, plan, lang }: { series: Pick; plan: Plan; lang: Lang }) {
+  const dict = t(lang).list;
+  const saved = useFollowing().some((e) => e.id === series.id && !e.hidden);
+  const Icon = saved ? BookmarkCheck : Bookmark;
+  return (
+    <button type="button" aria-pressed={saved} onClick={() => (saved ? unfollow(series.id) : follow(series, { season: plan.season, episode: plan.from, ahead: plan.ahead }))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>
       <Icon className="size-5" aria-hidden />
       {saved ? dict.saved : dict.save}
     </button>

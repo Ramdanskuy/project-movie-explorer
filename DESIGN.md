@@ -59,6 +59,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 - **Tidak tertarik:** film langsung berganti, dan "Urungkan" tampil 10 detik di bawah layar (di atas layar pada HP, supaya tidak menutupi tombol). Di layar kecil tombolnya hanya ikon jempol ke bawah.
 - **Pilihan** (`Chip`): berupa tautan, jadi setiap gabungan punya URL.
 - **Asisten** (`AskForm`): satu kolom teks di panel di bawah baliho. Hasilnya memakai baliho yang sama, ditambah satu kalimat alasan. Baris "Dibaca sebagai" menunjukkan saringan yang dipakai supaya salah paham mudah terlihat.
+- **Serial** (`SeriesPlan`): baliho menyebut jumlah episode dulu, lalu jam selesainya. Episode untuk malam ini diblok warna cat di daftar episode. Di halaman Serial, yang sedang diikuti (`ContinueSeries`) tampil di atas baliho karena itu pilihan tercepat.
 - **Nonton bareng** (`Together`): daftar film di kiri, film teratas di kanan; di HP daftarnya lebih dulu, dan bilah film teratas menempel di tepi bawah layar sebagai jalan ke hasilnya. Baris yang ditandai diisi warna cat. Label "Teratas" menempel di poster supaya tinggi baris tidak berubah saat suara bergeser.
 - **Poster tanpa gambar:** judul film mengisi bidangnya.
 

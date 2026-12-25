@@ -4,9 +4,11 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
+import { useFollowing } from "@/lib/my-series";
 import { EndTime } from "./clock";
 import { Message } from "./message";
 import { primary } from "@/lib/styles";
+import { SeriesRows } from "./my-series";
 import { Poster } from "./poster";
 
 function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang: Lang }) {
@@ -41,8 +43,9 @@ function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang:
 
 export function WatchlistView({ lang }: { lang: Lang }) {
   const entries = useWatchlist();
+  const series = useFollowing();
   const dict = t(lang).list;
-  if (entries.length === 0)
+  if (entries.length === 0 && series.length === 0)
     return (
       <Message title={dict.emptyTitle} body={dict.emptyBody}>
         <Link href={`/${lang}`} className={primary}>{dict.emptyAction}</Link>
@@ -53,6 +56,7 @@ export function WatchlistView({ lang }: { lang: Lang }) {
     <div className="px-4 pt-8 sm:px-8 sm:pt-12">
       <h1 className="board text-5xl uppercase sm:text-7xl">{dict.title}</h1>
       <p className="mt-3 text-muted">{dict.note}</p>
+      <SeriesRows entries={series} lang={lang} />
       <Rows title={dict.want} entries={want} lang={lang} />
       <Rows title={dict.done} entries={entries.filter((e) => e.seen)} lang={lang} />
       <Rows title={dict.hidden} entries={entries.filter((e) => e.hidden)} lang={lang} />

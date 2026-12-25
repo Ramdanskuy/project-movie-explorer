@@ -7,24 +7,29 @@ import { renewIds, SERVICES_COOKIE } from "@/lib/cookies";
 import { field, primary, secondary, titleSize } from "@/lib/styles";
 import { t, type Lang } from "@/lib/i18n";
 import type { Pick } from "@/lib/tmdb";
+import { hideSeries, syncSeries, useFollowing } from "@/lib/my-series";
+import type { Kind } from "@/lib/query";
 import { hideEntry, syncSkipped, useWatchlist } from "@/lib/watchlist";
 import { Backdrop } from "./backdrop";
 import { EndTime, TimeBoard } from "./clock";
-import { SaveButton, SeenStamp } from "./list-buttons";
+import { FollowButton, SaveButton, SeenStamp } from "./list-buttons";
 import { Message } from "./message";
 import { Poster } from "./poster";
 import { TogetherButton } from "./together-button";
 
 function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: boolean }) {
-  const dict = t(lang).film;
+  const { film: dict, series } = t(lang);
+  const { plan } = film;
+  const length = plan ? `${series.seasons(plan.seasons)} · ${series.each(plan.each)}` : film.runtime && `${film.runtime} ${dict.minutes}`;
   const Title = active ? "h1" : "p";
   return (
     <div className={active ? "" : "invisible"} aria-hidden={!active}>
       <Title id={active ? "judul" : undefined} className={`board max-w-[14ch] text-balance uppercase wrap-break-word ${titleSize(film.title)}`}>{film.title}</Title>
       <p className="mt-4 text-lg font-semibold">
-        {[film.year, film.runtime && `${film.runtime} ${dict.minutes}`, film.rating && `${dict.rating} ${film.rating.toFixed(1)}`, film.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
+        {[film.year, length, film.rating && `${dict.rating} ${film.rating.toFixed(1)}`, film.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
       </p>
       {film.services.length > 0 && <p className="mt-1 text-lg">{film.services.slice(0, 3).join(", ")}</p>}
+      {plan && <p className="mt-4 text-2xl font-bold">{series.fits(plan.count)}</p>}
       {film.reason && <p className="mt-4 max-w-[46ch] text-xl font-semibold text-pretty">{film.reason}</p>}
     </div>
   );
@@ -32,7 +37,8 @@ function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: bool
 
 const square = "grid size-12 place-items-center";
 
-export function Tonight({ picks, lang, controls, more, together }: {
+export function Tonight({ kind = "film", picks, lang, controls, more, together }: {
+  kind?: Kind;
   picks: Pick[];
   lang: Lang;
   controls: React.ReactNode;
@@ -40,12 +46,17 @@ export function Tonight({ picks, lang, controls, more, together }: {
   together: boolean;
 }) {
   const dict = t(lang);
+  const isSeries = kind === "series";
+  const words = isSeries ? { ...dict.tonight, ...dict.series.tonight } : dict.tonight;
   const [view, setView] = useState<{ index: number; previous: number | null }>({ index: 0, previous: null });
   const [playing, setPlaying] = useState(true);
   const [onScreen, setOnScreen] = useState(true);
   const [undo, setUndo] = useState<{ index: number; restore: () => void } | null>(null);
   const top = useRef<HTMLElement>(null);
-  const hidden = new Set(useWatchlist().filter((e) => e.hidden).map((e) => e.id));
+  const films = useWatchlist();
+  const following = useFollowing();
+  // Nomor film dan serial di TMDB bisa sama, jadi daftarnya tidak dicampur.
+  const hidden = new Set((isSeries ? following : films).filter((e) => e.hidden).map((e) => e.id));
   // Film yang disembunyikan tetap di `picks` supaya urutan warna film lain tidak ikut bergeser.
   const visible = picks.map((_, i) => i).filter((i) => !hidden.has(picks[i].id));
   const index = visible.find((i) => i >= view.index) ?? visible[0] ?? 0;
@@ -54,15 +65,15 @@ export function Tonight({ picks, lang, controls, more, together }: {
   const several = visible.length > 1;
   const auto = several && playing;
   const beside = (step: 1 | -1) => visible[(visible.indexOf(index) + step + visible.length) % visible.length];
-  const following = beside(1);
+  const upcoming = beside(1);
   // Gambar film berikutnya ikut dimuat supaya sudah siap saat gilirannya tiba.
-  const loaded = several ? [index, following] : [index];
+  const loaded = several ? [index, upcoming] : [index];
   const show = (next: number) => setView({ index: next, previous: index });
   const stop = () => setPlaying(false);
 
   function hide() {
-    const restore = hideEntry(film);
-    if (several) show(following);
+    const restore = isSeries ? hideSeries(film) : hideEntry(film);
+    if (several) show(upcoming);
     setUndo({ index, restore });
   }
   function bringBack() {
@@ -76,6 +87,7 @@ export function Tonight({ picks, lang, controls, more, together }: {
   useEffect(() => {
     renewIds(SERVICES_COOKIE);
     syncSkipped();
+    syncSeries();
   }, []);
 
   useEffect(() => {
@@ -95,8 +107,8 @@ export function Tonight({ picks, lang, controls, more, together }: {
     <div role="status" className="fixed inset-x-4 z-20 max-sm:top-3 sm:right-auto sm:bottom-4 sm:left-8">
       {undo && (
         <p className="flex items-center justify-between gap-4 bg-ink py-1.5 pr-1.5 pl-4 text-ground">
-          <span><strong>{picks[undo.index].title}</strong> {dict.tonight.hidden}</span>
-          <button type="button" onClick={bringBack} className="min-h-11 shrink-0 px-3 font-bold underline hover:bg-ground hover:text-ink">{dict.tonight.undo}</button>
+          <span><strong>{picks[undo.index].title}</strong> {words.hidden}</span>
+          <button type="button" onClick={bringBack} className="min-h-11 shrink-0 px-3 font-bold underline hover:bg-ground hover:text-ink">{words.undo}</button>
         </p>
       )}
     </div>
@@ -105,7 +117,7 @@ export function Tonight({ picks, lang, controls, more, together }: {
   if (visible.length === 0)
     return (
       <>
-        <Message title={dict.tonight.goneTitle} body={dict.tonight.goneBody}>
+        <Message title={words.goneTitle} body={words.goneBody}>
           {more && <Link href={more.href} className={primary}>{more.label}</Link>}
         </Message>
         {controls}
@@ -129,28 +141,28 @@ export function Tonight({ picks, lang, controls, more, together }: {
           <div className="flex flex-wrap gap-3">
             {several && (
               <div className="flex">
-                <button type="button" onClick={() => show(beside(-1))} aria-label={dict.tonight.previous} title={dict.tonight.previous} className={`${square} bg-act text-on-act hover:bg-on-field hover:text-field`}>
+                <button type="button" onClick={() => show(beside(-1))} aria-label={words.previous} title={words.previous} className={`${square} bg-act text-on-act hover:bg-on-field hover:text-field`}>
                   <ChevronLeft className="size-6" aria-hidden />
                 </button>
-                <button type="button" onClick={() => show(following)} className="ml-0.5 inline-flex min-h-12 items-center gap-1 bg-act pr-3 pl-5 font-bold text-on-act hover:bg-on-field hover:text-field">
-                  {dict.tonight.next}
+                <button type="button" onClick={() => show(upcoming)} className="ml-0.5 inline-flex min-h-12 items-center gap-1 bg-act pr-3 pl-5 font-bold text-on-act hover:bg-on-field hover:text-field">
+                  {words.next}
                   <ChevronRight className="size-6" aria-hidden />
                 </button>
-                <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? dict.tonight.pause : dict.tonight.play} title={playing ? dict.tonight.pause : dict.tonight.play} className={`${square} ml-3 border-2 border-current hover:bg-on-field hover:text-field motion-reduce:hidden`}>
+                <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? words.pause : words.play} title={playing ? words.pause : words.play} className={`${square} ml-3 border-2 border-current hover:bg-on-field hover:text-field motion-reduce:hidden`}>
                   {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
                 </button>
               </div>
             )}
             <div data-hold onClick={stop} className="flex flex-wrap gap-3">
-              <Link href={`/${lang}/film/${film.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
-                {dict.tonight.detail}
+              <Link href={`/${lang}/${kind}/${film.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
+                {words.detail}
                 <ArrowRight className="size-5" aria-hidden />
               </Link>
-              <SaveButton film={film} lang={lang} />
+              {film.plan ? <FollowButton series={film} plan={film.plan} lang={lang} /> : <SaveButton film={film} lang={lang} />}
             </div>
-            <button type="button" data-hold onClick={hide} aria-label={dict.tonight.hide} title={dict.tonight.hide} className={`${secondary} hover:bg-on-field hover:text-field max-sm:px-3`}>
+            <button type="button" data-hold onClick={hide} aria-label={words.hide} title={words.hide} className={`${secondary} hover:bg-on-field hover:text-field max-sm:px-3`}>
               <ThumbsDown className="size-5" aria-hidden />
-              <span className="max-sm:hidden">{dict.tonight.hide}</span>
+              <span className="max-sm:hidden">{words.hide}</span>
             </button>
           </div>
         </div>
@@ -158,10 +170,10 @@ export function Tonight({ picks, lang, controls, more, together }: {
           {loaded.map((i) => (
             <Poster key={picks[i].id} src={picks[i].poster} title={picks[i].title} sizes="(min-width: 768px) 30vw, 1px" eager className={`size-full ${i === index ? "" : "invisible absolute! inset-0"}`} />
           ))}
-          <SeenStamp id={film.id} lang={lang} />
+          {!isSeries && <SeenStamp id={film.id} lang={lang} />}
         </div>
         {several && (
-          <span key={`waktu-${index}`} aria-hidden data-paused={!playing || !onScreen} onAnimationEnd={() => show(following)} className="countdown absolute inset-x-0 bottom-0 h-1.5 bg-act" />
+          <span key={`waktu-${index}`} aria-hidden data-paused={!playing || !onScreen} onAnimationEnd={() => show(upcoming)} className="countdown absolute inset-x-0 bottom-0 h-1.5 bg-act" />
         )}
         {previous !== null && (
           <span key={`${previous}-${index}`} aria-hidden className={`repaint ${field(previous)} pointer-events-none absolute inset-0 [--old:var(--field)]`}>
@@ -174,7 +186,7 @@ export function Tonight({ picks, lang, controls, more, together }: {
 
       <section aria-labelledby="lain" className="px-4 pt-14 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <h2 id="lain" className="board text-4xl uppercase">{dict.tonight.list}</h2>
+          <h2 id="lain" className="board text-4xl uppercase">{words.list}</h2>
           {together && several && <TogetherButton ids={visible.map((i) => picks[i].id)} lang={lang} />}
         </div>
         <ol className="mt-5 border-t border-line">
@@ -196,12 +208,12 @@ export function Tonight({ picks, lang, controls, more, together }: {
                     <span className="board block text-2xl uppercase">{item.title}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted group-hover:text-current group-aria-[current=true]:text-current">
                       {[item.year, item.genres[0]].filter(Boolean).join(" · ")}
-                      <SeenStamp id={item.id} lang={lang} small />
+                      {!isSeries && <SeenStamp id={item.id} lang={lang} small />}
                     </span>
                   </span>
                   <span className="hidden truncate sm:block">{item.services[0]}</span>
                   <span className="mt-1 flex gap-x-3 font-semibold sm:mt-0 sm:block sm:pr-4 sm:text-right">
-                    <span className="block tabular-nums">{item.runtime ? `${item.runtime} ${dict.film.minutes}` : dict.film.unknownRuntime}</span>
+                    <span className="block tabular-nums">{item.plan ? dict.series.count(item.plan.count) : item.runtime ? `${item.runtime} ${dict.film.minutes}` : dict.film.unknownRuntime}</span>
                     <EndTime runtime={item.runtime} lang={lang} />
                   </span>
                 </span>
