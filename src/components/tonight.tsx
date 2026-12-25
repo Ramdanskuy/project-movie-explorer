@@ -24,6 +24,7 @@ function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: bool
         {[film.year, film.runtime && `${film.runtime} ${dict.minutes}`, film.rating && `${dict.rating} ${film.rating.toFixed(1)}`, film.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
       </p>
       {film.services.length > 0 && <p className="mt-1 text-lg">{film.services.slice(0, 3).join(", ")}</p>}
+      {film.reason && <p className="mt-4 max-w-[46ch] text-xl font-semibold text-pretty">{film.reason}</p>}
     </div>
   );
 }

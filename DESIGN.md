@@ -58,6 +58,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 - **Cap** (`SeenStamp`): film yang sudah ditonton diberi cap kuning di daftar dan halaman detail. Halaman Malam ini tidak menyarankannya lagi.
 - **Tidak tertarik:** film langsung berganti, dan "Urungkan" tampil 10 detik di bawah layar (di atas layar pada HP, supaya tidak menutupi tombol). Di layar kecil tombolnya hanya ikon jempol ke bawah.
 - **Pilihan** (`Chip`): berupa tautan, jadi setiap gabungan punya URL.
+- **Asisten** (`AskForm`): satu kolom teks di panel di bawah baliho. Hasilnya memakai baliho yang sama, ditambah satu kalimat alasan. Baris "Dibaca sebagai" menunjukkan saringan yang dipakai supaya salah paham mudah terlihat.
 - **Poster tanpa gambar:** judul film mengisi bidangnya.
 
 ## Gerak

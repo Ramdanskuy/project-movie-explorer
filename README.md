@@ -8,6 +8,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
+- **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
 - **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
 - Bahasa Indonesia dan Inggris, tema terang dan gelap.
 
@@ -21,6 +22,16 @@ Butuh Node.js 20.9 atau lebih baru dan akun [TMDB](https://www.themoviedb.org).
 
 Token hanya dibaca di server. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan meng-commit `.env.local`.
 
+### Asisten AI
+
+Asisten memakai Gemini API. Gemini hanya menerjemahkan kalimat menjadi saringan dan memilih dari film yang sudah ditemukan di TMDB, jadi judulnya tidak pernah karangan.
+
+1. Buat kunci di [Google AI Studio](https://aistudio.google.com/apikey), lalu isi `GEMINI_API_KEY`.
+2. Isi `ASK_CODE` dengan kode buatan sendiri, minimal 12 karakter.
+3. Buka `/id/ask` dan masukkan kodenya sekali di setiap perangkat. Mengganti `ASK_CODE` mencabut semua akses lama.
+
+Tanpa kedua nilai itu, fiturnya tidak tampil. Jangan membuka fitur ini untuk umum selama memakai jatah gratis: [syarat Gemini API](https://aistudio.google.com/docs/terms) melarang aplikasi yang mungkin dipakai anak di bawah 18 tahun, dan mewajibkan paket berbayar untuk pengguna di Eropa. Pada jatah gratis, Google juga boleh memakai teks yang dikirim untuk mengembangkan produknya.
+
 ## Struktur
 
 | Lokasi | Isi |
@@ -28,6 +39,8 @@ Token hanya dibaca di server. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan me
 | `src/app/[lang]` | Halaman untuk setiap bahasa |
 | `src/components` | Komponen tampilan |
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
+| `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
+| `src/lib/access.ts` | Kode akses untuk asisten |
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
 | `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |

@@ -35,6 +35,7 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Setiap film, pencarian, dan filter punya URL sendiri.
 - Tampilan dua bahasa, Indonesia dan Inggris. Sinopsis Indonesia yang kosong memakai versi Inggris.
 - Watchlist disimpan di perangkat, tanpa akun (usulan, belum dikonfirmasi).
+- Asisten AI memakai jatah gratis Gemini (dipilih pengguna), jadi hanya untuk orang dewasa yang diberi kode, bukan untuk umum.
 - "Suasana" bukan data TMDB; harus diterjemahkan dari genre atau kata kunci.
 
 ## Brand Commitments

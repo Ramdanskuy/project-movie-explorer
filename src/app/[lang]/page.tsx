@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
+import { AskForm } from "@/components/ask-form";
 import { Chip, ChipGroup } from "@/components/chip";
 import { Message } from "@/components/message";
 import { Tonight } from "@/components/tonight";
+import { ACCESS_COOKIE, isAllowed } from "@/lib/access";
 import { parseIds, SKIP_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -46,7 +48,12 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
   const skip = new Set(parseIds(jar.get(SKIP_COOKIE)?.value).map(Number));
   const { picks, next: nextSet } = await getTonight(lang, query, skip);
   const dict = t(lang).tonight;
-  const controls = <Controls lang={lang} query={query} />;
+  const controls = (
+    <>
+      <Controls lang={lang} query={query} />
+      {isAllowed(jar.get(ACCESS_COOKIE)?.value) && <AskForm lang={lang} />}
+    </>
+  );
   const next = nextSet !== null
     ? { href: tonightHref(lang, { ...query, set: nextSet }), label: dict.more }
     : query.set > 0

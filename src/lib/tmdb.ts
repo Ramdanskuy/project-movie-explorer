@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { GENRES, type Lang } from "./i18n";
-import type { ExploreQuery, Mood, TonightQuery } from "./query";
+import { SERVICES, type ExploreQuery, type Mood, type TonightQuery } from "./query";
 
 const REGION = "ID";
 // Judul selalu diminta dalam bahasa Inggris. Tanpa terjemahan Indonesia, TMDB memberi judul
@@ -31,6 +31,8 @@ type Raw = {
   vote_average: number;
   vote_count: number;
   overview: string;
+  adult?: boolean;
+  genre_ids?: number[];
 };
 type RawPage = { results: Raw[]; total_pages: number; total_results: number };
 type RawProvider = { provider_id: number; provider_name: string };
@@ -46,7 +48,7 @@ type RawDetail = Raw & {
 };
 
 export type FilmCard = { id: number; title: string; year: string; poster: string | null; rating: number | null };
-export type Pick = FilmCard & { backdrop: string | null; runtime: number | null; overview: string; genres: string[]; services: string[] };
+export type Pick = FilmCard & { backdrop: string | null; runtime: number | null; overview: string; genres: string[]; services: string[]; reason?: string };
 export type Film = Pick & {
   votes: number;
   overviewInEnglish: boolean;
@@ -131,6 +133,9 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
   };
 }
 
+const toPick = ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services }: Film): Pick =>
+  ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services });
+
 /** Satu halaman TMDB (20 film) untuk pilihan malam ini. */
 async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, page: number) {
   "use cache";
@@ -175,12 +180,99 @@ export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, 
     for (const film of films) {
       // Filter durasi TMDB ikut mencocokkan versi rilis lain, jadi durasinya diperiksa lagi di sini.
       if (!film || (filters.time && (film.runtime === null || film.runtime > limit))) continue;
-      const { id, title, year, poster, backdrop, rating, runtime, overview, genres, services } = film;
-      picks.push({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services });
+      picks.push(toPick(film));
     }
     next = (next + 1) * SET_SIZE < total ? next + 1 : null;
   }
   return { picks, next };
+}
+
+/** Permintaan bebas yang sudah diterjemahkan menjadi saringan. */
+export type Wish = {
+  genres: number[];
+  avoid: number[];
+  maxMinutes: number | null;
+  fromYear: number | null;
+  toYear: number | null;
+  language: string | null;
+  on: string[];
+  like: string | null;
+  person: string | null;
+};
+/** Seberapa jauh pencarian dilonggarkan: layanan pengguna, semua layanan di Indonesia, atau semua film. */
+export type Reach = "mine" | "stream" | "all";
+
+const ENOUGH = 3;
+const MAX_DETAILS = 16;
+
+/** Kandidat film untuk sebuah permintaan, yang paling pas lebih dulu. */
+async function searchWish(wish: Wish, reach: Reach) {
+  "use cache";
+  cacheLife("hours");
+
+  const { genres, avoid, maxMinutes, fromYear, toYear, language, on, like, person } = wish;
+  const find = async (kind: "movie" | "person", query: string | null) =>
+    query ? (await tmdb<{ results: { id: number }[] }>(`/search/${kind}`, { language: LANGUAGE, include_adult: "false", query }))?.results[0]?.id : undefined;
+  const [liked, people] = await Promise.all([find("movie", like), find("person", person)]);
+  // Lebih baik kosong daripada menyodorkan film orang lain.
+  if (person && !people) return [];
+
+  // Film dari satu orang atau satu bahasa jumlahnya sedikit, jadi syarat jumlah suaranya lebih longgar.
+  const votes = people || language ? 30 : 300;
+  const discover = (withGenres: string) =>
+    tmdb<RawPage>("/discover/movie", {
+      language: LANGUAGE,
+      include_adult: "false",
+      watch_region: reach === "all" ? undefined : REGION,
+      with_watch_monetization_types: reach === "all" ? undefined : "flatrate|free|ads",
+      with_watch_providers: reach === "mine" ? on.join("|") || undefined : undefined,
+      with_genres: withGenres || undefined,
+      without_genres: avoid.join(",") || undefined,
+      with_people: people,
+      with_original_language: language ?? undefined,
+      "with_runtime.gte": 60,
+      "with_runtime.lte": maxMinutes ?? undefined,
+      "primary_release_date.gte": fromYear ? `${fromYear}-01-01` : undefined,
+      "primary_release_date.lte": toYear ? `${toYear}-12-31` : day(0),
+      "vote_count.gte": votes,
+      "vote_average.gte": 6,
+      sort_by: "popularity.desc",
+    });
+  const pages = await Promise.all([
+    liked ? tmdb<RawPage>(`/movie/${liked}/recommendations`, { language: LANGUAGE }) : null,
+    // Tanpa genre atau nama, "mirip film X" hanya bisa dijawab dari rekomendasinya.
+    liked && !people && genres.length === 0 ? null : discover(genres.join(",")),
+    genres.length > 1 ? discover(genres.join("|")) : null,
+  ]);
+  // Rekomendasi TMDB tidak bisa disaring, jadi semua hasil diperiksa lagi di sini.
+  const fits = (raw: Raw) => {
+    const year = Number(raw.release_date?.slice(0, 4));
+    return !raw.adult && raw.id !== liked && raw.vote_count >= 30 && !raw.genre_ids?.some((id) => avoid.includes(id))
+      && (!fromYear || year >= fromYear) && (!toYear || year <= toYear) && (!language || raw.original_language === language);
+  };
+  return [...new Set(pages.flatMap((page) => page?.results ?? []).filter(fits).map((raw) => raw.id))];
+}
+
+/** Mencari di layanan pengguna dulu, lalu melonggar bila filmnya kurang dari tiga. */
+export async function getCandidates(lang: Lang, wish: Wish, skip: Set<number>): Promise<{ films: Pick[]; reach: Reach }> {
+  const mine = SERVICES.filter((s) => wish.on.includes(s.id)).map((s) => s.name.toLowerCase());
+  const films: Pick[] = [];
+  const checked = new Set(skip);
+  let reach: Reach = mine.length > 0 ? "mine" : "stream";
+
+  for (const step of mine.length > 0 ? (["mine", "stream", "all"] as const) : (["stream", "all"] as const)) {
+    reach = step;
+    const ids = (await searchWish(wish, step)).filter((id) => !checked.has(id)).slice(0, MAX_DETAILS);
+    for (const film of await Promise.all(ids.map((id) => getFilm(lang, id)))) {
+      if (!film || (wish.maxMinutes && (film.runtime === null || film.runtime > wish.maxMinutes))) continue;
+      if (step === "mine" && !film.services.some((name) => mine.some((own) => name.toLowerCase().includes(own)))) continue;
+      if (step === "stream" && film.services.length === 0) continue;
+      checked.add(film.id);
+      films.push(toPick(film));
+    }
+    if (films.length >= ENOUGH) break;
+  }
+  return { films, reach };
 }
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
