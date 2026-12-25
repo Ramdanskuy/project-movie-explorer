@@ -1,14 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { renewIds, SERVICES_COOKIE } from "@/lib/cookies";
 import { field, secondary, titleSize } from "@/lib/styles";
 import { t, type Lang } from "@/lib/i18n";
 import type { Pick } from "@/lib/tmdb";
+import { syncSeen } from "@/lib/watchlist";
+import { Backdrop } from "./backdrop";
 import { EndTime, TimeBoard } from "./clock";
 import { SaveButton, SeenStamp } from "./list-buttons";
 import { Poster } from "./poster";
+
+function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: boolean }) {
+  const dict = t(lang).film;
+  const Title = active ? "h1" : "p";
+  return (
+    <div className={active ? "" : "invisible"} aria-hidden={!active}>
+      <Title id={active ? "judul" : undefined} className={`board max-w-[14ch] text-balance uppercase wrap-break-word ${titleSize(film.title)}`}>{film.title}</Title>
+      <p className="mt-4 text-lg font-semibold">
+        {[film.year, film.runtime && `${film.runtime} ${dict.minutes}`, film.rating && `${dict.rating} ${film.rating.toFixed(1)}`, film.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
+      </p>
+      {film.services.length > 0 && <p className="mt-1 text-lg">{film.services.slice(0, 3).join(", ")}</p>}
+    </div>
+  );
+}
+
+const square = "grid size-12 place-items-center";
 
 export function Tonight({ picks, lang, controls, more }: {
   picks: Pick[];
@@ -18,43 +37,75 @@ export function Tonight({ picks, lang, controls, more }: {
 }) {
   const dict = t(lang);
   const [{ index, previous }, setView] = useState<{ index: number; previous: number | null }>({ index: 0, previous: null });
+  const [playing, setPlaying] = useState(true);
+  const [onScreen, setOnScreen] = useState(true);
   const top = useRef<HTMLElement>(null);
   const film = picks[index];
+  const several = picks.length > 1;
+  const auto = several && playing;
+  const following = (index + 1) % picks.length;
+  // Gambar film berikutnya ikut dimuat supaya sudah siap saat gilirannya tiba.
+  const loaded = several ? [index, following] : [index];
   const show = (next: number) => setView({ index: next, previous: index });
+  const stop = () => setPlaying(false);
+
+  useEffect(() => {
+    renewIds(SERVICES_COOKIE);
+    syncSeen();
+  }, []);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.4 });
+    observer.observe(top.current!);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <>
-      <section ref={top} aria-labelledby="judul" className={`${field(index)} relative overflow-hidden bg-field text-on-field md:grid md:min-h-[min(38rem,calc(100dvh-13rem))] md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)]`}>
-        <div className="flex flex-col justify-between gap-8 px-4 py-6 sm:px-8 sm:py-9">
-          <div aria-live="polite">
-            <h1 id="judul" className={`board max-w-[14ch] uppercase wrap-break-word ${titleSize(film.title)}`}>{film.title}</h1>
-            <p className="mt-4 text-lg font-semibold">
-              {[film.year, film.runtime && `${film.runtime} ${dict.film.minutes}`, film.rating && `${dict.film.rating} ${film.rating.toFixed(1)}`, film.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
-            </p>
-            {film.services.length > 0 && <p className="mt-1 text-lg">{film.services.slice(0, 3).join(", ")}</p>}
+      <section ref={top} aria-labelledby="judul" className={`${field(index)} relative isolate overflow-hidden bg-field text-on-field md:grid md:min-h-[min(38rem,calc(100dvh-13rem))] md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)]`}>
+        <div className="relative flex flex-col justify-between gap-8 px-4 py-6 sm:px-8 sm:py-9">
+          {loaded.map((i) => <Backdrop key={picks[i].id} src={picks[i].backdrop} hidden={i !== index} />)}
+          {/* Semua judul ditumpuk di sel yang sama supaya tinggi baliho tetap saat film berganti. */}
+          <div aria-live={auto ? "off" : "polite"} className="grid *:[grid-area:1/1]">
+            {picks.map((item, i) => <Headline key={item.id} film={item} lang={lang} active={i === index} />)}
           </div>
-          <div className="grid grid-cols-[14.5rem_1fr] gap-x-4 sm:grid-cols-[17rem_1fr] md:block">
-            <TimeBoard runtime={film.runtime} lang={lang} />
+          <div data-hold onClick={stop} className="grid grid-cols-[14.5rem_1fr] gap-x-4 sm:grid-cols-[17rem_1fr] md:block">
+            <TimeBoard runtime={film.runtime} lang={lang} quiet={auto} />
             <Poster src={film.poster} title={film.title} sizes="(min-width: 768px) 1px, 40vw" className="-mr-4 h-full max-h-80 min-h-44 max-[350px]:hidden sm:-mr-8 md:hidden" />
           </div>
           <div className="flex flex-wrap gap-3">
-            {picks.length > 1 && (
-              <button type="button" onClick={() => show((index + 1) % picks.length)} className="inline-flex min-h-12 items-center gap-2 bg-act px-5 font-bold text-on-act hover:bg-on-field hover:text-field">
-                <RefreshCw className="size-5" aria-hidden />
-                {dict.tonight.next}
-              </button>
+            {several && (
+              <div className="flex">
+                <button type="button" onClick={() => show((index - 1 + picks.length) % picks.length)} aria-label={dict.tonight.previous} title={dict.tonight.previous} className={`${square} bg-act text-on-act hover:bg-on-field hover:text-field`}>
+                  <ChevronLeft className="size-6" aria-hidden />
+                </button>
+                <button type="button" onClick={() => show(following)} className="ml-0.5 inline-flex min-h-12 items-center gap-1 bg-act pr-3 pl-5 font-bold text-on-act hover:bg-on-field hover:text-field">
+                  {dict.tonight.next}
+                  <ChevronRight className="size-6" aria-hidden />
+                </button>
+                <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? dict.tonight.pause : dict.tonight.play} title={playing ? dict.tonight.pause : dict.tonight.play} className={`${square} ml-3 border-2 border-current hover:bg-on-field hover:text-field motion-reduce:hidden`}>
+                  {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
+                </button>
+              </div>
             )}
-            <Link href={`/${lang}/film/${film.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
-              {dict.tonight.detail}
-              <ArrowRight className="size-5" aria-hidden />
-            </Link>
-            <SaveButton film={film} lang={lang} />
+            <div data-hold onClick={stop} className="flex flex-wrap gap-3">
+              <Link href={`/${lang}/film/${film.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
+                {dict.tonight.detail}
+                <ArrowRight className="size-5" aria-hidden />
+              </Link>
+              <SaveButton film={film} lang={lang} />
+            </div>
           </div>
         </div>
         <div className="relative max-md:hidden">
-          <Poster src={film.poster} title={film.title} sizes="(min-width: 768px) 30vw, 1px" eager className="size-full" />
+          {loaded.map((i) => (
+            <Poster key={picks[i].id} src={picks[i].poster} title={picks[i].title} sizes="(min-width: 768px) 30vw, 1px" eager className={`size-full ${i === index ? "" : "invisible absolute! inset-0"}`} />
+          ))}
           <SeenStamp id={film.id} lang={lang} />
         </div>
+        {several && (
+          <span key={`waktu-${index}`} aria-hidden data-paused={!playing || !onScreen} onAnimationEnd={() => show(following)} className="countdown absolute inset-x-0 bottom-0 h-1.5 bg-act" />
+        )}
         {previous !== null && (
           <span key={`${previous}-${index}`} aria-hidden className={`repaint ${field(previous)} pointer-events-none absolute inset-0 [--old:var(--field)]`}>
             <i /><i /><i /><i />
@@ -74,6 +125,7 @@ export function Tonight({ picks, lang, controls, more }: {
                 aria-current={i === index ? "true" : undefined}
                 onClick={() => {
                   if (i !== index) show(i);
+                  stop();
                   top.current?.scrollIntoView({ behavior: "smooth" });
                 }}
                 className={`${field(i)} group grid w-full grid-cols-[4rem_1fr] items-center gap-x-4 text-left hover:bg-field hover:text-on-field aria-[current=true]:bg-field aria-[current=true]:text-on-field sm:grid-cols-[4rem_1fr_12rem_9rem] sm:gap-x-6`}

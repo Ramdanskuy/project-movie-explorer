@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Passion_One } from "next/font/google";
+import Image from "next/image";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Suspense } from "react";
@@ -66,6 +67,8 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           {children}
         </main>
         <footer className="mt-20 border-t border-line px-4 py-8 text-sm text-muted sm:px-8">
+          {/* Logo resmi: warna dan proporsinya tidak boleh diubah. */}
+          <Image src="/tmdb.svg" alt="TMDB" width={123} height={16} unoptimized className="mb-4" />
           <p className="max-w-[70ch]">
             {dict.footer}{" "}
             <a href="https://www.themoviedb.org" className="font-semibold text-ink underline">

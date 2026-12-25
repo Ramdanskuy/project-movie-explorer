@@ -39,11 +39,12 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Bidang cat baliho. Tombol utama memakai --act supaya selalu menonjol di atas catnya. */
-.field-blue { --field: #1746d1; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
-.field-red { --field: #cf2a14; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
-.field-green { --field: #0a7a4c; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
-.field-yellow { --field: #ffc814; --on-field: #10142b; --act: #10142b; --on-act: #ffffff; }
+/* Bidang cat baliho. Tombol utama memakai --act supaya selalu menonjol di atas catnya.
+   --print: kepekatan banner. Teks di cat kuning berwarna gelap, jadi cetakannya harus tipis supaya kontrasnya tetap di atas 4,5:1. */
+.field-blue { --print: 0.5; --field: #1746d1; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-red { --print: 0.5; --field: #cf2a14; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-green { --print: 0.5; --field: #0a7a4c; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-yellow { --print: 0.35; --field: #ffc814; --on-field: #10142b; --act: #10142b; --on-act: #ffffff; }
 
 @layer base {
   html { scrollbar-color: var(--muted) var(--ground); }
@@ -78,11 +79,22 @@
   to { clip-path: inset(0 0 100% 0); }
 }
 
+/* Garis hitung mundur sekaligus pengatur waktunya: film berganti saat animasinya selesai.
+   Berhenti sementara saat penunjuk atau fokus keyboard ada di kontrol, supaya film tidak berganti tepat sebelum diklik. */
+.countdown {
+  transform-origin: left;
+  animation: countdown 8s linear both;
+}
+.countdown[data-paused="true"],
+section:has([data-hold]:hover) > .countdown,
+section:has(:focus-visible) > .countdown { animation-play-state: paused; }
+@keyframes countdown { from { transform: scaleX(0); } }
+
 @keyframes wait { 50% { opacity: 0.45; } }
 .wait { animation: wait 1.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .repaint { display: none; }
+  .repaint, .countdown { display: none; }
   .wait { animation: none; }
   * { scroll-behavior: auto !important; transition: none !important; }
 }

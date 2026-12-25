@@ -18,7 +18,8 @@ export function EndTime({ runtime, lang }: { runtime: number | null; lang: Lang 
 const box = "board grid h-18 min-w-34 place-items-center bg-white px-3 text-[3.25rem] text-[#10142b] tabular-nums sm:h-22 sm:min-w-44 sm:text-[4.25rem]";
 const step = "grid w-12 place-items-center border-2 border-on-field hover:bg-on-field hover:text-field disabled:pointer-events-none disabled:opacity-40";
 
-export function TimeBoard({ runtime, lang }: { runtime: number | null; lang: Lang }) {
+/** `quiet`: jam selesai tidak dibacakan pembaca layar, untuk baliho yang berganti sendiri. */
+export function TimeBoard({ runtime, lang, quiet }: { runtime: number | null; lang: Lang; quiet?: boolean }) {
   const dict = t(lang).tonight;
   const start = useStart();
   const end = start === null || !runtime ? null : start + runtime;
@@ -43,7 +44,7 @@ export function TimeBoard({ runtime, lang }: { runtime: number | null; lang: Lan
             {dict.end}
             {end !== null && end >= 1440 && ` ${dict.tomorrow}`}
           </dt>
-          <dd className={box} aria-live="polite">{end === null ? "--" : formatClock(end, lang)}</dd>
+          <dd className={box} aria-live={quiet ? "off" : "polite"}>{end === null ? "--" : formatClock(end, lang)}</dd>
         </div>
       )}
     </dl>

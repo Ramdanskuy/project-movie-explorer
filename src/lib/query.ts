@@ -30,8 +30,9 @@ const int = (value: string | undefined, min: number, max: number) => {
   return Number.isInteger(n) ? Math.min(Math.max(n, min), max) : min;
 };
 
-export function parseTonight(params: SearchParams): TonightQuery {
-  const on = one(params.on)?.split(",") ?? [];
+/** Tanpa parameter `on`, dipakai layanan yang diingat dari kunjungan sebelumnya. */
+export function parseTonight(params: SearchParams, remembered: string[]): TonightQuery {
+  const on = one(params.on)?.split(",") ?? remembered;
   return {
     time: pick(TIMES, one(params.time)),
     mood: pick(MOODS, one(params.mood)),
@@ -61,5 +62,6 @@ export function href(path: string, params: Record<string, string | number | unde
   return text ? `${path}?${text}` : path;
 }
 
+// "semua" ditulis jelas di URL supaya tidak tertukar dengan layanan yang diingat.
 export const tonightHref = (lang: string, { time, mood, on, set }: TonightQuery) =>
-  href(`/${lang}`, { time, mood, on: on.join(","), set });
+  href(`/${lang}`, { time, mood, on: on.join(",") || "semua", set });

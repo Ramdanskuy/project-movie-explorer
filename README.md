@@ -4,7 +4,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 
 ## Fitur
 
-- **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia.
+- **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Layanan yang dipilih diingat, dan film yang sudah ditonton dilewati.
 - **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
@@ -27,6 +27,7 @@ Token hanya dibaca di server. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan me
 | `src/app/[lang]` | Halaman untuk setiap bahasa |
 | `src/components` | Komponen tampilan |
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
+| `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang sudah ditonton, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
 | `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |
 | `PRODUCT.md`, `DESIGN.md` | Keputusan produk dan desain |

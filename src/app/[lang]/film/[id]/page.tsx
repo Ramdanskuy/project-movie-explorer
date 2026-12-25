@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Backdrop } from "@/components/backdrop";
 import { TimeBoard } from "@/components/clock";
 import { FilmGrid } from "@/components/film-grid";
 import { SaveButton, SeenButton, SeenStamp } from "@/components/list-buttons";
@@ -55,8 +56,9 @@ async function Detail({ lang, params }: { lang: Lang; params: Params }) {
 
   return (
     <article>
-      <div className={`${field(film.id)} relative bg-field text-on-field md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)]`}>
-        <div className="flex flex-col justify-between gap-8 px-4 py-6 sm:px-8 sm:py-9">
+      <div className={`${field(film.id)} relative isolate bg-field text-on-field md:grid md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)]`}>
+        <div className="relative flex flex-col justify-between gap-8 px-4 py-6 sm:px-8 sm:py-9">
+          <Backdrop src={film.backdrop} />
           <div>
             <h1 className={`board max-w-[14ch] uppercase wrap-break-word ${titleSize(film.title)}`}>{film.title}</h1>
             <p className="mt-4 text-lg font-semibold">

@@ -1,0 +1,16 @@
+/** Cookie yang ditulis di browser dan dibaca server saat memilih film. Isinya daftar ID dipisah titik. */
+export const SERVICES_COOKIE = "layanan";
+export const SEEN_COOKIE = "ditonton";
+
+export const parseIds = (value: string | undefined) => (value ? value.split(".") : []);
+
+export function writeIds(name: string, ids: (string | number)[]) {
+  const age = ids.length > 0 ? 365 * 86_400 : 0;
+  document.cookie = `${name}=${ids.join(".")}; path=/; max-age=${age}; samesite=lax`;
+}
+
+/** Safari menghapus cookie dari JavaScript setelah 7 hari, jadi masa berlakunya diperpanjang tiap kunjungan. */
+export function renewIds(name: string) {
+  const value = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+  if (value) writeIds(name, parseIds(value));
+}

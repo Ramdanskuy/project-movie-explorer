@@ -37,6 +37,7 @@ Satu film malam ini tampil sebesar baliho, lengkap dengan jam mulai dan jam sele
 ## Warna
 
 - **Bidang cat** (`field-*` di `globals.css`) mengisi seluruh baliho. Urutannya biru, merah, hijau, kuning menurut posisi film dalam daftar, atau menurut ID film di halaman detail.
+- **Banner film** (`Backdrop`) dicetak satu warna ke dalam cat, tidak pernah tampil sebagai foto berwarna. Kepekatannya (`--print`) 50%, dan 35% di cat kuning supaya teks gelapnya tetap terbaca. Film tanpa banner memakai cat polos.
 - Setiap bidang membawa pasangannya: `on-field` untuk teks, `act` dan `on-act` untuk tombol utama. Jangan memakai warna lain di atas cat.
 - Halaman padat (Jelajah, Watchlist) memakai `ground` yang tenang. Cat penuh hanya untuk film yang sedang dipilih.
 - `accent` berwarna biru di tema terang dan kuning di tema gelap: untuk pilihan aktif dan tindakan utama.
@@ -54,7 +55,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 ## Komponen
 
 - **Papan jam** (`TimeBoard`): kotak putih, angka besar. Jam selesai ikut berubah saat jam mulai digeser, di papan maupun di daftar.
-- **Cap** (`SeenStamp`): film yang sudah ditonton diberi cap kuning, tidak disembunyikan.
+- **Cap** (`SeenStamp`): film yang sudah ditonton diberi cap kuning di daftar dan halaman detail. Halaman Malam ini tidak menyarankannya lagi.
 - **Pilihan** (`Chip`): berupa tautan, jadi setiap gabungan punya URL.
 - **Poster tanpa gambar:** judul film mengisi bidangnya.
 
@@ -62,8 +63,16 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 
 Satu gerakan khas: saat film diganti, empat panel warna lama terangkat dan membuka cat yang baru. Dimatikan bila pengguna memilih gerakan minimal.
 
+Film berganti sendiri tiap 8 detik. Garis di tepi bawah baliho (`.countdown`) adalah penunjuk sekaligus pengatur waktunya.
+
+- Berhenti sampai dilanjutkan: tombol jeda ditekan, jam digeser, film disimpan, atau film dipilih dari daftar.
+- Berhenti sementara: penunjuk ada di jam, detail, atau simpan; fokus keyboard di baliho; atau baliho keluar dari layar.
+- Tidak berjalan bila pengguna memilih gerakan minimal; tombol sebelumnya dan berikutnya tetap ada.
+- Tinggi baliho mengikuti judul terpanjang dalam daftar, supaya kontrol tidak bergeser saat film berganti.
+
 ## Aturan
 
 - Durasi dan jam selesai tampil bila datanya ada; jangan mengarang durasi pada daftar yang tidak memuatnya.
 - Teks minimal kontras 4,5:1 di semua bidang.
 - Target sentuh minimal 44px.
+- Logo TMDB (`public/tmdb.svg`) hanya di footer, lebih kecil dari logo aplikasi. Warna dan proporsinya tidak boleh diubah.

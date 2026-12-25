@@ -1,8 +1,10 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Chip, ChipGroup } from "@/components/chip";
 import { Message } from "@/components/message";
 import { Tonight } from "@/components/tonight";
+import { parseIds, SEEN_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { MOODS, parseTonight, SERVICES, TIMES, tonightHref, type TonightQuery } from "@/lib/query";
@@ -30,21 +32,23 @@ function Controls({ lang, query }: { lang: Lang; query: TonightQuery }) {
       </ChipGroup>
       <ChipGroup label={filters.on}>
         {SERVICES.map(({ id, name }) => (
-          <Chip key={id} href={to({ on: toggle(id) })} active={query.on.includes(id)}>{name}</Chip>
+          <Chip key={id} href={to({ on: toggle(id) })} services={toggle(id)} active={query.on.includes(id)}>{name}</Chip>
         ))}
-        <Chip href={to({ on: [] })} active={query.on.length === 0}>{filters.any}</Chip>
+        <Chip href={to({ on: [] })} services={[]} active={query.on.length === 0}>{filters.any}</Chip>
       </ChipGroup>
     </section>
   );
 }
 
 async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PageProps<"/[lang]">["searchParams"] }) {
-  const query = parseTonight(await searchParams);
-  const { picks, more } = await getTonight(lang, query);
+  const jar = await cookies();
+  const query = parseTonight(await searchParams, parseIds(jar.get(SERVICES_COOKIE)?.value));
+  const seen = new Set(parseIds(jar.get(SEEN_COOKIE)?.value).map(Number));
+  const { picks, next: nextSet } = await getTonight(lang, query, seen);
   const dict = t(lang).tonight;
   const controls = <Controls lang={lang} query={query} />;
-  const next = more
-    ? { href: tonightHref(lang, { ...query, set: query.set + 1 }), label: dict.more }
+  const next = nextSet !== null
+    ? { href: tonightHref(lang, { ...query, set: nextSet }), label: dict.more }
     : query.set > 0
       ? { href: tonightHref(lang, { ...query, set: 0 }), label: dict.restart }
       : null;
@@ -54,7 +58,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
       <>
         <Message title={dict.emptyTitle} body={dict.emptyBody}>
           {next && <Link href={next.href} className={primary}>{next.label}</Link>}
-          <Link href={`/${lang}`} className={`${secondary} hover:bg-ink hover:text-ground`}>{dict.reset}</Link>
+          <Link href={tonightHref(lang, { on: [], set: 0 })} className={`${secondary} hover:bg-ink hover:text-ground`}>{dict.reset}</Link>
         </Message>
         {controls}
       </>
@@ -62,7 +66,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
 
   return (
     <Tonight
-      key={tonightHref(lang, query)}
+      key={picks.map((film) => film.id).join()}
       picks={picks}
       lang={lang}
       controls={controls}

@@ -8,6 +8,8 @@ const REGION = "ID";
 // dalam bahasa asli filmnya, yang sering tidak dikenal penonton di sini.
 const LANGUAGE = "en-US";
 const SET_SIZE = 10;
+const MIN_PICKS = 5;
+const MAX_SETS = 6;
 
 // Suasana bukan data TMDB; ini terjemahan kasar lewat genre ("|" berarti salah satu, "," berarti semua).
 const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
@@ -24,6 +26,7 @@ type Raw = {
   original_title: string;
   original_language: string;
   poster_path: string | null;
+  backdrop_path: string | null;
   release_date?: string;
   vote_average: number;
   vote_count: number;
@@ -43,7 +46,7 @@ type RawDetail = Raw & {
 };
 
 export type FilmCard = { id: number; title: string; year: string; poster: string | null; rating: number | null };
-export type Pick = FilmCard & { runtime: number | null; overview: string; genres: string[]; services: string[] };
+export type Pick = FilmCard & { backdrop: string | null; runtime: number | null; overview: string; genres: string[]; services: string[] };
 export type Film = Pick & {
   votes: number;
   overviewInEnglish: boolean;
@@ -112,6 +115,7 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
 
   return {
     ...toCard(raw, lang),
+    backdrop: raw.backdrop_path,
     votes: raw.vote_count,
     runtime: raw.runtime || null,
     overview: local || raw.overview,
@@ -127,42 +131,56 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
   };
 }
 
-export async function getTonight(lang: Lang, query: TonightQuery): Promise<{ picks: Pick[]; more: boolean }> {
+/** Satu halaman TMDB (20 film) untuk pilihan malam ini. */
+async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, page: number) {
   "use cache";
   cacheLife("hours");
 
-  const mood = query.mood && MOOD_GENRES[query.mood];
-  const params = {
+  const genres = mood && MOOD_GENRES[mood];
+  const raw = await tmdb<RawPage>("/discover/movie", {
     language: LANGUAGE,
     include_adult: "false",
     watch_region: REGION,
     with_watch_monetization_types: "flatrate|free|ads",
-    with_watch_providers: query.on.join("|") || undefined,
-    with_genres: mood?.with,
-    without_genres: mood?.without,
+    with_watch_providers: on.join("|") || undefined,
+    with_genres: genres?.with,
+    without_genres: genres?.without,
     "with_runtime.gte": 60,
-    "with_runtime.lte": query.time,
+    "with_runtime.lte": time,
     "vote_count.gte": 300,
     "vote_average.gte": 6.5,
     sort_by: "popularity.desc",
-  };
+    page,
+  });
+  return { ids: (raw?.results ?? []).map((item) => item.id), total: raw?.total_results ?? 0 };
+}
 
-  // Satu halaman TMDB (20 film) dibagi menjadi dua set pilihan.
-  const page = await tmdb<RawPage>("/discover/movie", { ...params, page: Math.floor(query.set / 2) + 1 });
-  const offset = (query.set % 2) * SET_SIZE;
-  const found = (page?.results ?? []).slice(offset, offset + SET_SIZE);
+/**
+ * Pilihan malam ini tanpa film yang sudah ditonton. Bila sisanya terlalu sedikit, set berikutnya ikut diambil.
+ * `next` adalah set untuk "pilihan baru", atau null bila filmnya sudah habis.
+ */
+export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, seen: Set<number>): Promise<{ picks: Pick[]; next: number | null }> {
+  const limit = Number(filters.time ?? Infinity);
+  const picks: Pick[] = [];
+  let next: number | null = set;
 
-  // Daftar TMDB tidak memuat durasi dan layanan, jadi detail tiap film perlu diambil.
-  const films = await Promise.all(found.map((raw) => getFilm(lang, raw.id)));
-  const limit = Number(query.time ?? Infinity);
-  const picks = films
-    .filter((film) => film !== null)
-    // Filter durasi TMDB ikut mencocokkan versi rilis lain, jadi durasinya diperiksa lagi di sini.
-    .filter((film) => !query.time || (film.runtime !== null && film.runtime <= limit))
-    .map(({ id, title, year, poster, rating, runtime, overview, genres, services }) => ({
-      id, title, year, poster, rating, runtime, overview, genres, services,
-    }));
-  return { picks, more: (query.set + 1) * SET_SIZE < (page?.total_results ?? 0) };
+  for (let tries = 0; next !== null && tries < MAX_SETS && picks.length < MIN_PICKS; tries++) {
+    // Satu halaman TMDB dibagi menjadi dua set pilihan.
+    const { ids, total } = await discoverTonight(filters, Math.floor(next / 2) + 1);
+    const offset = (next % 2) * SET_SIZE;
+    const fresh = ids.slice(offset, offset + SET_SIZE).filter((id) => !seen.has(id) && !picks.some((p) => p.id === id));
+
+    // Daftar TMDB tidak memuat durasi dan layanan, jadi detail tiap film perlu diambil.
+    const films = await Promise.all(fresh.map((id) => getFilm(lang, id)));
+    for (const film of films) {
+      // Filter durasi TMDB ikut mencocokkan versi rilis lain, jadi durasinya diperiksa lagi di sini.
+      if (!film || (filters.time && (film.runtime === null || film.runtime > limit))) continue;
+      const { id, title, year, poster, backdrop, rating, runtime, overview, genres, services } = film;
+      picks.push({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services });
+    }
+    next = (next + 1) * SET_SIZE < total ? next + 1 : null;
+  }
+  return { picks, next };
 }
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
