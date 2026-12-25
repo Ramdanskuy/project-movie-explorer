@@ -18,6 +18,8 @@ export type Following = {
   ahead: (number | null)[];
   done?: boolean;
   hidden?: boolean;
+  /** Ada episode baru setelah semuanya ditonton. Hilang begitu posisinya diubah. */
+  news?: "baru" | "dilihat";
   at?: number;
 };
 type Basic = Pick<Following, "id" | "title" | "year" | "poster">;

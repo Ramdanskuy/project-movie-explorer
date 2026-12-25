@@ -38,7 +38,7 @@ async function Detail({ lang, params }: { lang: Lang; params: Params }) {
 
   return (
     <article>
-      <SeriesPlan series={series} lang={lang} minutes={time}>
+      <SeriesPlan series={series} lang={lang} minutes={time} airs={series.upcoming && (longDate(series.upcoming, lang) || null)}>
         <TitleDetails
           item={series}
           lang={lang}

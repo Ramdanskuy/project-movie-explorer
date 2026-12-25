@@ -122,6 +122,7 @@ function readSeries(id: number, d: Loose): Following | null {
     episode,
     ahead: Array.isArray(d.ahead) ? d.ahead.slice(0, AHEAD).map((m) => count(m, 5000)) : [],
     ...(d.done === true && { done: true }),
+    ...((d.news === "baru" || d.news === "dilihat") && { news: d.news }),
     ...(d.hidden === true && { hidden: true }),
   };
 }

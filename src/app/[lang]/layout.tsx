@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { Suspense } from "react";
+import { EpisodeRunner } from "@/components/episode-runner";
 import { LangSwitch } from "@/components/lang-switch";
 import { NavLinks, NavLinksStatic } from "@/components/nav-links";
 import { SearchForm } from "@/components/search-form";
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           </p>
           {askReady() && <Link href={`/${lang}/ask`} className="mt-2 inline-block py-3 font-semibold text-ink underline">{dict.ask.link}</Link>}
         </footer>
+        <EpisodeRunner />
         {databaseReady() && <SyncRunner />}
       </body>
     </html>

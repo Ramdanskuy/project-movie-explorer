@@ -11,6 +11,7 @@ import type { Series } from "@/lib/series";
 import { field, secondary, titleSize } from "@/lib/styles";
 import { Backdrop } from "./backdrop";
 import { EndTime, TimeBoard } from "./clock";
+import { NewStamp } from "./my-series";
 import { Poster } from "./poster";
 
 type Loaded = Record<number, Episode[] | "failed">;
@@ -50,7 +51,8 @@ function lineUp({ season, episodes, index }: ReturnType<typeof locate>, seasons:
   return { slots: slots.slice(0, AHEAD) };
 }
 
-export function SeriesPlan({ series, lang, minutes, children }: { series: Series; lang: Lang; minutes: string; children: React.ReactNode }) {
+/** `airs` adalah tanggal tayang episode berikutnya yang sudah siap dibaca. */
+export function SeriesPlan({ series, lang, minutes, airs, children }: { series: Series; lang: Lang; minutes: string; airs: string | null; children: React.ReactNode }) {
   const { series: dict, film, filters, list, tonight, error } = t(lang);
   const { first, seasons } = series;
   const entries = useFollowingOrNull();
@@ -83,10 +85,15 @@ export function SeriesPlan({ series, lang, minutes, children }: { series: Series
 
   // Episode baru bisa tayang sejak kunjungan terakhir, jadi catatan di perangkat disamakan dengan data terbaru.
   const latest = ready && (place.done || next) ? JSON.stringify({ season: place.season, episode: next?.n ?? entry?.episode, ahead, done: place.done }) : null;
+  const news = Boolean(entry?.news);
+  const finished = Boolean(entry?.done);
   const noted = entry && JSON.stringify({ season: entry.season, episode: entry.episode, ahead: entry.ahead, done: Boolean(entry.done) });
   useEffect(() => {
-    if (latest && noted && latest !== noted) refresh(series.id, JSON.parse(latest));
-  }, [latest, noted, series.id]);
+    if (!latest || !noted || latest === noted) return;
+    // Data halaman ini bisa lebih lama daripada pemeriksaan yang menemukan episode baru.
+    if (place.done && news) return;
+    refresh(series.id, { ...JSON.parse(latest), ...(finished && !place.done && { news: "dilihat" }) });
+  }, [latest, noted, series.id, place.done, news, finished]);
 
   const change = (text: string, action: () => void) => {
     setUndo({ before: findFollowing(series.id), text });
@@ -129,10 +136,11 @@ export function SeriesPlan({ series, lang, minutes, children }: { series: Series
               {nothing || place.done ? (
                 <>
                   <p className="text-2xl font-bold">{nothing ? dict.nothing : dict.allDone}</p>
-                  {!(place.done && series.ended) && <p className="mt-1 text-lg">{dict.allDoneBody}</p>}
+                  {!(place.done && series.ended) && <p className="mt-1 text-lg">{airs ? dict.airs(airs) : dict.allDoneBody}</p>}
                 </>
               ) : next ? (
                 <>
+                  {news && <NewStamp lang={lang} className="mb-2 inline-block" />}
                   {count > 0 && <p className="text-2xl font-bold">{dict.fits(count)}</p>}
                   <p className={count > 0 ? "mt-1 text-lg" : "text-2xl font-bold"}>{parts.join(dict.then)}</p>
                   {count === 0 && <p className="mt-1 text-lg">{next.minutes ? dict.tooLong(next.minutes) : dict.unknown}</p>}

@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { AHEAD, fit, LONGEST, sum, type Episode, type Season } from "./episodes";
+import { AHEAD, fit, LONGEST, sum, type Checked, type Episode, type Place, type Season } from "./episodes";
 import { TV_GENRES, type Lang } from "./i18n";
 import type { Mood, SeriesQuery } from "./query";
 import { asFilm, collect, day, LANGUAGE, REGION, readOffers, readTrailer, tmdb, toCard, toNamed, type Film, type Named, type Pick, type RawExtras, type RawSeries } from "./tmdb";
@@ -16,12 +16,16 @@ const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
 
 type RawEpisode = { episode_number: number; name: string; runtime: number | null; air_date: string | null };
 type RawSeason = { episodes: RawEpisode[] };
-type RawDetail = RawSeries & RawExtras & {
+type RawAiring = {
+  status: string;
+  seasons: { season_number: number; episode_count: number; air_date: string | null }[];
+  last_episode_to_air: { season_number: number } | null;
+  next_episode_to_air: { air_date: string | null } | null;
+};
+type RawDetail = RawSeries & RawExtras & RawAiring & {
   created_by: Named[];
   aggregate_credits: { cast: Named[] };
   recommendations: { results: RawSeries[] };
-  status: string;
-  seasons: { season_number: number; episode_count: number; air_date: string | null }[];
   "season/1"?: RawSeason;
 };
 
@@ -31,6 +35,8 @@ export type Series = Omit<Film, "directors" | "runtime"> & {
   seasons: number[];
   first: Season;
   ended: boolean;
+  /** Tanggal tayang episode berikutnya, bila sudah diumumkan. */
+  upcoming: string | null;
 };
 
 const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
@@ -52,6 +58,37 @@ export async function getSeason(id: number, number: number): Promise<Season | nu
   return raw && { number, episodes: readEpisodes(raw) };
 }
 
+/** Nomor musim yang sudah tayang, tanpa episode spesial. Tanggal musim kadang kosong, misalnya One Piece. */
+function readSeasons({ seasons, last_episode_to_air: last }: RawAiring) {
+  const today = day(0);
+  const aired = (s: RawAiring["seasons"][number]) => (s.air_date ? s.air_date <= today : s.season_number <= (last?.season_number ?? 0));
+  return seasons.filter((s) => s.season_number > 0 && s.episode_count > 0 && aired(s)).map((s) => s.season_number);
+}
+const hasEnded = ({ status }: RawAiring) => status === "Ended" || status === "Canceled";
+
+async function getAiring(id: number) {
+  "use cache";
+  cacheLife("hours");
+
+  const raw = await tmdb<RawAiring>(`/tv/${id}`, { language: LANGUAGE });
+  return raw && { seasons: readSeasons(raw), ended: hasEnded(raw) };
+}
+
+/** Episode pertama yang sudah tayang mulai dari posisi itu, beserta durasi episode sesudahnya. */
+export async function findNext({ id, season, episode }: Place): Promise<Omit<Checked, "id">> {
+  const show = await getAiring(id);
+  if (!show) return { ended: true, next: null }; // Dihapus dari TMDB.
+  let next: Checked["next"] = null;
+  for (const number of show.seasons.filter((n) => n >= season)) {
+    const episodes = ((await getSeason(id, number))?.episodes ?? []).filter((e) => number > season || e.n >= episode);
+    if (episodes.length === 0) continue;
+    next ??= { season: number, episode: episodes[0].n, ahead: [] };
+    next.ahead.push(...episodes.map((e) => e.minutes));
+    if (next.ahead.length >= AHEAD || sum(next.ahead) >= LONGEST) break;
+  }
+  return { ended: show.ended, next: next && { ...next, ahead: next.ahead.slice(0, AHEAD) } };
+}
+
 export async function getSeries(lang: Lang, id: number): Promise<Series | null> {
   "use cache";
   cacheLife("hours");
@@ -63,8 +100,8 @@ export async function getSeries(lang: Lang, id: number): Promise<Series | null> 
   });
   if (!raw) return null;
 
-  const today = day(0);
-  const seasons = raw.seasons.filter((s) => s.season_number > 0 && s.episode_count > 0 && s.air_date && s.air_date <= today).map((s) => s.season_number);
+  const seasons = readSeasons(raw);
+  const upcoming = raw.next_episode_to_air?.air_date;
   const start = seasons[0] ?? 1;
   const first = start === 1 ? { number: 1, episodes: readEpisodes(raw["season/1"]) } : await getSeason(id, start);
   const local = raw.translations.translations.find((tr) => tr.iso_639_1 === lang)?.data.overview;
@@ -86,7 +123,8 @@ export async function getSeries(lang: Lang, id: number): Promise<Series | null> 
     similar: raw.recommendations.results.slice(0, 10).map((item) => toCard(asFilm(item), lang)),
     seasons: seasons.length > 0 ? seasons : [start],
     first: first ?? { number: start, episodes: [] },
-    ended: raw.status === "Ended" || raw.status === "Canceled",
+    ended: hasEnded(raw),
+    upcoming: upcoming && upcoming > day(0) ? upcoming : null,
   };
 }
 
