@@ -34,7 +34,7 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Fitur yang dipertahankan dari versi lama: tren, populer, rating tertinggi, segera tayang, pencarian judul, filter genre, urutan, detail film, trailer, rekomendasi, riwayat pencarian, tema gelap dan terang.
 - Setiap film, pencarian, dan filter punya URL sendiri.
 - Tampilan dua bahasa, Indonesia dan Inggris. Sinopsis Indonesia yang kosong memakai versi Inggris.
-- Watchlist disimpan di perangkat, tanpa akun (usulan, belum dikonfirmasi).
+- Watchlist disimpan di perangkat, tanpa akun. Pengguna bisa menyamakannya antarperangkat dengan kode sekali pakai; perubahan terakhir pada tiap judul yang berlaku, dan salinan di server terhapus bila semua perangkat diputuskan atau setelah 180 hari tidak dibuka.
 - Asisten AI memakai jatah gratis Gemini (dipilih pengguna), jadi hanya untuk orang dewasa yang diberi kode, bukan untuk umum.
 - Serial: yang dijawab adalah "cukup berapa episode malam ini". Setengah episode tidak dihitung, dan hitungannya memakai durasi tiap episode karena durasi rata-rata di TMDB sering kosong.
 - Nonton bareng terbuka untuk siapa saja yang punya tautannya. Tidak ada nama atau akun, dan ruangnya terhapus setelah 24 jam.

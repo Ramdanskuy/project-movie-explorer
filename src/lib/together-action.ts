@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLang } from "./i18n";
+import { callerIp } from "./redis";
 import { createRoom, readIds, togetherReady } from "./room";
 
 export type CreateState = "failed" | "limit" | null;
@@ -14,7 +15,7 @@ export async function createTogether(_: CreateState, form: FormData): Promise<Cr
   if (!togetherReady() || ids.length < 2) return "failed";
   let code: string | null;
   try {
-    code = await createRoom(ids, (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "lokal");
+    code = await createRoom(ids, callerIp(await headers()));
   } catch (error) {
     console.error("Nonton bareng:", error instanceof Error ? error.message : error);
     return "failed";

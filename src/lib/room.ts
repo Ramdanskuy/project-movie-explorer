@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomInt } from "node:crypto";
+import { databaseReady, digest, isCode, makeCode, redis } from "./redis";
 
 /**
  * Ruang nonton bareng di Upstash Redis. Satu ruang adalah satu hash yang terhapus sendiri setelah 24 jam:
@@ -10,32 +10,15 @@ export const MAX_FILMS = 10;
 const MAX_VOTERS = 50;
 const ROOM_SECONDS = 24 * 3600;
 const ROOMS_PER_HOUR = 20;
-// Tanpa huruf dan angka yang mirip, supaya kodenya bisa dibacakan.
-const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 /** Suara orang lain dihitung terpisah, supaya pilihan sendiri bisa langsung tampil tanpa menunggu server. */
 export type Votes = { others: Record<number, number>; voters: number };
 export type Room = Votes & { films: number[]; mine: number[] };
 
-const config = () => ({ url: process.env.KV_REST_API_URL, token: process.env.KV_REST_API_TOKEN });
-export const togetherReady = () => Boolean(config().url && config().token);
-
-async function redis(...command: (string | number)[]): Promise<unknown> {
-  const { url, token } = config();
-  if (!url || !token) throw new Error("Database nonton bareng belum diatur. Lihat .env.example.");
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(command),
-    signal: AbortSignal.timeout(5000),
-  });
-  const body = (await res.json().catch(() => null)) as { result?: unknown; error?: string } | null;
-  if (!res.ok || !body || body.error) throw new Error(`Redis ${res.status} ${body?.error ?? ""}`.trim());
-  return body.result;
-}
+export const togetherReady = databaseReady;
+export { isCode };
 
 const key = (code: string) => `bareng:${code}`;
-export const isCode = (code: string) => /^[a-z2-9]{8}$/.test(code);
 export const isVoter = (id: string | undefined): id is string => /^[0-9a-f-]{36}$/.test(id ?? "");
 export const readIds = (ids: unknown[]) => [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0 && id < 1e9))].slice(0, MAX_FILMS);
 
@@ -61,8 +44,8 @@ function parse(reply: unknown, me: string | undefined): Room | null {
 
 /** Mengembalikan null bila alamat IP yang sama sudah membuat terlalu banyak ruang. */
 export async function createRoom(films: number[], ip: string) {
-  const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-  const limit = `bareng-batas:${createHash("sha256").update(ip).digest("hex").slice(0, 24)}`;
+  const code = makeCode();
+  const limit = `bareng-batas:${digest(ip).slice(0, 24)}`;
   const script = `
     local n = redis.call('INCR', KEYS[2])
     if n == 1 then redis.call('EXPIRE', KEYS[2], 3600) end

@@ -7,10 +7,12 @@ import { Suspense } from "react";
 import { LangSwitch } from "@/components/lang-switch";
 import { NavLinks, NavLinksStatic } from "@/components/nav-links";
 import { SearchForm } from "@/components/search-form";
+import { SyncRunner } from "@/components/sync-runner";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { askReady } from "@/lib/access";
 import { LANGS, t } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { databaseReady } from "@/lib/redis";
 import "./globals.css";
 
 const archivo = Archivo({ subsets: ["latin", "latin-ext"], variable: "--font-archivo" });
@@ -81,6 +83,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           </p>
           {askReady() && <Link href={`/${lang}/ask`} className="mt-2 inline-block py-3 font-semibold text-ink underline">{dict.ask.link}</Link>}
         </footer>
+        {databaseReady() && <SyncRunner />}
       </body>
     </html>
   );

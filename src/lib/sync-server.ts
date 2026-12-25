@@ -1,0 +1,188 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { AHEAD } from "./episodes";
+import type { Following } from "./my-series";
+import { digest, isCode, makeCode, redis } from "./redis";
+import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, type Item, type SyncReply } from "./sync-items";
+import type { Entry } from "./watchlist";
+
+/**
+ * Sinkron tanpa akun di Upstash Redis. Satu grup perangkat adalah satu hash:
+ * `f:<id>` dan `s:<id>` berisi catatan film dan serial, `d:<id>` mencatat perangkat, `v` naik setiap ada perubahan.
+ * Kunci grup hanya ada di cookie httpOnly; database hanya menyimpan sidiknya, kecuali 10 menit saat kode sambung berlaku.
+ */
+const COOKIE = "sinkron";
+const GROUP_SECONDS = 180 * 86_400;
+export const CODE_SECONDS = 600;
+const MAX_RECORDS = 5000;
+const MAX_DEVICES = 10;
+const VERSION_LENGTH = 10;
+
+type Member = { secret: string; device: string };
+const groupKey = (secret: string) => `sinkron:${digest(secret)}`;
+const codeKey = (code: string) => `sinkron-kode:${digest(code)}`;
+
+export async function readMember(): Promise<Member | null> {
+  const [, secret, device] = /^([\w-]{43})\.([0-9a-f]{12})$/.exec((await cookies()).get(COOKIE)?.value ?? "") ?? [];
+  return secret ? { secret, device } : null;
+}
+export async function writeMember(member: Member) {
+  (await cookies()).set(COOKIE, `${member.secret}.${member.device}`, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: GROUP_SECONDS, path: "/api/sync",
+  });
+}
+export const clearMember = async () => (await cookies()).delete({ name: COOKIE, path: "/api/sync" });
+const newDevice = () => randomBytes(6).toString("hex");
+
+/** Batas percobaan per alamat IP, supaya kode tidak bisa ditebak dan database tidak dibanjiri. */
+export async function allowed(action: string, ip: string, times: number, seconds: number) {
+  const script = `
+    local n = redis.call('INCR', KEYS[1])
+    if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+    return n`;
+  return Number(await redis("EVAL", script, 1, `sinkron-batas:${action}:${digest(ip).slice(0, 24)}`, seconds)) <= times;
+}
+
+/** Membuat kode sambung untuk grup perangkat ini, atau membuat grup baru bila belum ada. */
+export async function openPairing(member: Member | null) {
+  const code = makeCode();
+  const script = `
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
+      if ARGV[4] == '0' then return 0 end
+      redis.call('HSET', KEYS[1], 'v', 0, ARGV[1], 1)
+      redis.call('EXPIRE', KEYS[1], ARGV[5])
+    end
+    redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+    return 1`;
+  const open = (who: Member, create: boolean) =>
+    redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS);
+  if (member && Number(await open(member, false)) === 1) return { code, member, created: false };
+  const fresh = { secret: randomBytes(32).toString("base64url"), device: newDevice() };
+  await open(fresh, true);
+  return { code, member: fresh, created: true };
+}
+
+/** Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa. */
+export async function joinGroup(code: string): Promise<Member | "full" | null> {
+  if (!isCode(code)) return null;
+  const secret = await redis("GETDEL", codeKey(code));
+  if (typeof secret !== "string") return null;
+  const member = { secret, device: newDevice() };
+  const script = `
+    local devices = 0
+    for _, field in ipairs(redis.call('HKEYS', KEYS[1])) do
+      if string.sub(field, 1, 2) == 'd:' then devices = devices + 1 end
+    end
+    if devices == 0 then return 0 end
+    if devices >= tonumber(ARGV[2]) then return 2 end
+    redis.call('HSET', KEYS[1], ARGV[1], 1)
+    return 1`;
+  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES));
+  return joined === 1 ? member : joined === 2 ? "full" : null;
+}
+
+/** Perangkat terakhir yang keluar ikut menghapus salinan di server. */
+export async function leaveGroup({ secret, device }: Member) {
+  const script = `
+    redis.call('HDEL', KEYS[1], ARGV[1])
+    for _, field in ipairs(redis.call('HKEYS', KEYS[1])) do
+      if string.sub(field, 1, 2) == 'd:' then return 1 end
+    end
+    redis.call('DEL', KEYS[1])
+    return 0`;
+  await redis("EVAL", script, 1, groupKey(secret), `d:${device}`);
+}
+
+// Isi kiriman berasal dari browser, jadi hanya bentuk yang dikenal yang disimpan dan diteruskan ke perangkat lain.
+const isId = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0 && Number(value) < 1e9;
+const count = (value: unknown, max: number) => (Number.isInteger(value) && Number(value) >= 0 && Number(value) <= max ? Number(value) : null);
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+type Loose = Record<string, unknown>;
+
+const basic = (id: number, d: Loose) => ({
+  id,
+  title: text(d.title, 300),
+  year: text(d.year, 4),
+  poster: typeof d.poster === "string" && /^\/[\w.-]{1,80}$/.test(d.poster) ? d.poster : null,
+});
+const readFilm = (id: number, d: Loose): Entry => ({
+  ...basic(id, d),
+  runtime: count(d.runtime, 5000),
+  seen: d.seen === true,
+  ...(d.hidden === true && { hidden: true }),
+});
+function readSeries(id: number, d: Loose): Following | null {
+  const season = count(d.season, 9998);
+  const episode = count(d.episode, 9999);
+  if (season === null || episode === null) return null;
+  return {
+    ...basic(id, d),
+    season,
+    episode,
+    ahead: Array.isArray(d.ahead) ? d.ahead.slice(0, AHEAD).map((m) => count(m, 5000)) : [],
+    ...(d.done === true && { done: true }),
+    ...(d.hidden === true && { hidden: true }),
+  };
+}
+
+function readItems<T>(list: unknown, now: number, read: (id: number, data: Loose) => T | null): Item<T>[] {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, MAX_BATCH).flatMap((raw: Loose | null): Item<T>[] => {
+    if (!raw || !isId(raw.id) || !Number.isSafeInteger(raw.at) || Number(raw.at) < 0) return [];
+    const at = Number(raw.at) > now + CLOCK_SLACK ? now : Number(raw.at);
+    if (raw.data === null) return [{ id: raw.id, at, data: null }];
+    const data = typeof raw.data === "object" ? read(raw.id, raw.data as Loose) : null;
+    return data ? [{ id: raw.id, at, data }] : [];
+  });
+}
+
+/**
+ * Menyimpan perubahan perangkat ini dan mengambil perubahan sejak versi `since`, dalam satu skrip.
+ * Setiap catatan hanya ditimpa oleh yang lebih baru. Mengembalikan null bila perangkat ini tidak lagi terdaftar.
+ */
+export async function exchange({ secret, device }: Member, body: Loose, now: number): Promise<SyncReply | null> {
+  const films = readItems(body.f, now, readFilm);
+  const series = readItems(body.s, now, readSeries);
+  const records = [
+    ...films.flatMap((i) => [`f:${i.id}`, order(i, rankFilm), JSON.stringify(i.data)]),
+    ...series.flatMap((i) => [`s:${i.id}`, order(i, rankSeries), JSON.stringify(i.data)]),
+  ];
+  const script = `
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return {} end
+    local since, limit = tonumber(ARGV[2]), tonumber(ARGV[4])
+    local v = tonumber(redis.call('HGET', KEYS[1], 'v')) or 0
+    if since > v then since = 0 end
+    local size, stored = redis.call('HLEN', KEYS[1]), {}
+    for i = 5, #ARGV, 3 do
+      local old = redis.call('HGET', KEYS[1], ARGV[i])
+      if (not old and size < limit) or (old and ARGV[i + 1] > string.sub(old, 1, ${ORDER_LENGTH})) then
+        if not old then size = size + 1 end
+        redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1] .. string.format('%0${VERSION_LENGTH}d', v + 1) .. ARGV[i + 2])
+        stored[ARGV[i]] = true
+      end
+    end
+    if next(stored) then v = redis.call('HINCRBY', KEYS[1], 'v', 1) end
+    redis.call('EXPIRE', KEYS[1], ARGV[3])
+    local all, out, devices = redis.call('HGETALL', KEYS[1]), {}, 0
+    for i = 1, #all, 2 do
+      local kind = string.sub(all[i], 1, 2)
+      if kind == 'd:' then devices = devices + 1
+      elseif kind ~= 'v' and not stored[all[i]] and tonumber(string.sub(all[i + 1], ${ORDER_LENGTH + 1}, ${ORDER_LENGTH + VERSION_LENGTH})) > since then
+        out[#out + 1] = all[i]
+        out[#out + 1] = all[i + 1]
+      end
+    end
+    return {v, devices, out}`;
+  const since = count(body.v, 1e9) ?? 0;
+  const reply = await redis("EVAL", script, 1, groupKey(secret), `d:${device}`, since, GROUP_SECONDS, MAX_RECORDS, ...records);
+  if (!Array.isArray(reply) || reply.length === 0) return null;
+
+  const result: SyncReply = { v: Number(reply[0]), devices: Number(reply[1]), now, f: [], s: [] };
+  const rows = reply[2] as string[];
+  for (let i = 0; i < rows.length; i += 2) {
+    const item = { id: Number(rows[i].slice(2)), at: Number(rows[i + 1].slice(0, 15)), data: JSON.parse(rows[i + 1].slice(ORDER_LENGTH + VERSION_LENGTH)) };
+    result[rows[i][0] as "f" | "s"].push(item);
+  }
+  return result;
+}

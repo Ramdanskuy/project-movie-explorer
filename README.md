@@ -7,10 +7,11 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Layanan yang dipilih diingat, dan film yang sudah ditonton atau ditandai "Tidak tertarik" dilewati.
 - **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
-- **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
+- **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
 - **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
 - **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Tanpa akun.
+- **Sinkron HP dan laptop (opsional):** watchlist dan posisi episode sama di semua perangkat. Tanpa akun: buat kode di halaman Watchlist, lalu masukkan di perangkat lain.
 - **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
 - Bahasa Indonesia dan Inggris, tema terang dan gelap.
 
@@ -56,6 +57,10 @@ Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu pe
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
 | `src/lib/access.ts` | Kode akses untuk asisten |
 | `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, dan mencatat suara di Redis |
+| `src/lib/redis.ts` | Akses ke Redis, dipakai nonton bareng dan sinkron |
+| `src/lib/store.ts` | Daftar di perangkat, lengkap dengan waktu ubah dan penggabungannya |
+| `src/lib/sync.ts` | Sinkron di browser: kapan mengirim dan menerima perubahan |
+| `src/lib/sync-server.ts` | Sinkron di server: kode sambung, grup perangkat, dan penyimpanan |
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
 | `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |
