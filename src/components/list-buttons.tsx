@@ -10,7 +10,7 @@ type Props = { film: Omit<Entry, "seen">; lang: Lang };
 export function SaveButton({ film, lang }: Props) {
   const dict = t(lang).list;
   const entry = useWatchlist().find((e) => e.id === film.id);
-  const saved = entry !== undefined && !entry.seen;
+  const saved = entry !== undefined && !entry.seen && !entry.hidden;
   const Icon = saved ? BookmarkCheck : Bookmark;
   return (
     <button type="button" aria-pressed={saved} onClick={() => (saved ? removeEntry(film.id) : saveEntry(film, false))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>

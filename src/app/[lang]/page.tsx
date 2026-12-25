@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Chip, ChipGroup } from "@/components/chip";
 import { Message } from "@/components/message";
 import { Tonight } from "@/components/tonight";
-import { parseIds, SEEN_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
+import { parseIds, SKIP_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { MOODS, parseTonight, SERVICES, TIMES, tonightHref, type TonightQuery } from "@/lib/query";
@@ -43,8 +43,8 @@ function Controls({ lang, query }: { lang: Lang; query: TonightQuery }) {
 async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PageProps<"/[lang]">["searchParams"] }) {
   const jar = await cookies();
   const query = parseTonight(await searchParams, parseIds(jar.get(SERVICES_COOKIE)?.value));
-  const seen = new Set(parseIds(jar.get(SEEN_COOKIE)?.value).map(Number));
-  const { picks, next: nextSet } = await getTonight(lang, query, seen);
+  const skip = new Set(parseIds(jar.get(SKIP_COOKIE)?.value).map(Number));
+  const { picks, next: nextSet } = await getTonight(lang, query, skip);
   const dict = t(lang).tonight;
   const controls = <Controls lang={lang} query={query} />;
   const next = nextSet !== null

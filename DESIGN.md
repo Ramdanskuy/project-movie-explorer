@@ -56,6 +56,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 
 - **Papan jam** (`TimeBoard`): kotak putih, angka besar. Jam selesai ikut berubah saat jam mulai digeser, di papan maupun di daftar.
 - **Cap** (`SeenStamp`): film yang sudah ditonton diberi cap kuning di daftar dan halaman detail. Halaman Malam ini tidak menyarankannya lagi.
+- **Tidak tertarik:** film langsung berganti, dan "Urungkan" tampil 10 detik di bawah layar (di atas layar pada HP, supaya tidak menutupi tombol). Di layar kecil tombolnya hanya ikon jempol ke bawah.
 - **Pilihan** (`Chip`): berupa tautan, jadi setiap gabungan punya URL.
 - **Poster tanpa gambar:** judul film mengisi bidangnya.
 

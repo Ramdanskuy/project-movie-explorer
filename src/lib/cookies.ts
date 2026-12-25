@@ -1,6 +1,6 @@
 /** Cookie yang ditulis di browser dan dibaca server saat memilih film. Isinya daftar ID dipisah titik. */
 export const SERVICES_COOKIE = "layanan";
-export const SEEN_COOKIE = "ditonton";
+export const SKIP_COOKIE = "lewati";
 
 export const parseIds = (value: string | undefined) => (value ? value.split(".") : []);
 

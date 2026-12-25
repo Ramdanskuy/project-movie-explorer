@@ -23,15 +23,15 @@ function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang:
               <Link href={`/${lang}/film/${entry.id}`} className="board text-2xl uppercase hover:underline">{entry.title}</Link>
               <p className="mt-1 flex flex-wrap gap-x-3 text-muted">
                 <span>{[entry.year, entry.runtime ? `${entry.runtime} ${dict.film.minutes}` : dict.film.unknownRuntime].filter(Boolean).join(" · ")}</span>
-                {!entry.seen && <EndTime runtime={entry.runtime} lang={lang} />}
+                {!entry.seen && !entry.hidden && <EndTime runtime={entry.runtime} lang={lang} />}
               </p>
-              <button type="button" onClick={() => saveEntry(entry, !entry.seen)} className="py-2 font-semibold underline">
-                {entry.seen ? dict.list.unmarkSeen : dict.list.markSeen}
+              <button type="button" onClick={() => (entry.hidden ? removeEntry(entry.id) : saveEntry(entry, !entry.seen))} className="py-2 font-semibold underline">
+                {entry.hidden ? dict.list.unhide : entry.seen ? dict.list.unmarkSeen : dict.list.markSeen}
               </button>
             </div>
-            <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="grid size-11 place-items-center hover:bg-ink hover:text-ground">
+            {!entry.hidden && <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="grid size-11 place-items-center hover:bg-ink hover:text-ground">
               <X className="size-5" aria-hidden />
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
@@ -48,13 +48,14 @@ export function WatchlistView({ lang }: { lang: Lang }) {
         <Link href={`/${lang}`} className={primary}>{dict.emptyAction}</Link>
       </Message>
     );
-  const want = entries.filter((e) => !e.seen).sort((a, b) => (a.runtime ?? Infinity) - (b.runtime ?? Infinity));
+  const want = entries.filter((e) => !e.seen && !e.hidden).sort((a, b) => (a.runtime ?? Infinity) - (b.runtime ?? Infinity));
   return (
     <div className="px-4 pt-8 sm:px-8 sm:pt-12">
       <h1 className="board text-5xl uppercase sm:text-7xl">{dict.title}</h1>
       <p className="mt-3 text-muted">{dict.note}</p>
       <Rows title={dict.want} entries={want} lang={lang} />
       <Rows title={dict.done} entries={entries.filter((e) => e.seen)} lang={lang} />
+      <Rows title={dict.hidden} entries={entries.filter((e) => e.hidden)} lang={lang} />
     </div>
   );
 }

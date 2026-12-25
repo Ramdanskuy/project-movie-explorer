@@ -156,10 +156,10 @@ async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, pa
 }
 
 /**
- * Pilihan malam ini tanpa film yang sudah ditonton. Bila sisanya terlalu sedikit, set berikutnya ikut diambil.
+ * Pilihan malam ini tanpa film di `skip` (sudah ditonton atau disembunyikan). Bila sisanya terlalu sedikit, set berikutnya ikut diambil.
  * `next` adalah set untuk "pilihan baru", atau null bila filmnya sudah habis.
  */
-export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, seen: Set<number>): Promise<{ picks: Pick[]; next: number | null }> {
+export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, skip: Set<number>): Promise<{ picks: Pick[]; next: number | null }> {
   const limit = Number(filters.time ?? Infinity);
   const picks: Pick[] = [];
   let next: number | null = set;
@@ -168,7 +168,7 @@ export async function getTonight(lang: Lang, { set, ...filters }: TonightQuery, 
     // Satu halaman TMDB dibagi menjadi dua set pilihan.
     const { ids, total } = await discoverTonight(filters, Math.floor(next / 2) + 1);
     const offset = (next % 2) * SET_SIZE;
-    const fresh = ids.slice(offset, offset + SET_SIZE).filter((id) => !seen.has(id) && !picks.some((p) => p.id === id));
+    const fresh = ids.slice(offset, offset + SET_SIZE).filter((id) => !skip.has(id) && !picks.some((p) => p.id === id));
 
     // Daftar TMDB tidak memuat durasi dan layanan, jadi detail tiap film perlu diambil.
     const films = await Promise.all(fresh.map((id) => getFilm(lang, id)));
