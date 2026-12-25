@@ -13,6 +13,7 @@ import { EndTime, TimeBoard } from "./clock";
 import { SaveButton, SeenStamp } from "./list-buttons";
 import { Message } from "./message";
 import { Poster } from "./poster";
+import { TogetherButton } from "./together-button";
 
 function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: boolean }) {
   const dict = t(lang).film;
@@ -31,11 +32,12 @@ function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: bool
 
 const square = "grid size-12 place-items-center";
 
-export function Tonight({ picks, lang, controls, more }: {
+export function Tonight({ picks, lang, controls, more, together }: {
   picks: Pick[];
   lang: Lang;
   controls: React.ReactNode;
   more: { href: string; label: string } | null;
+  together: boolean;
 }) {
   const dict = t(lang);
   const [view, setView] = useState<{ index: number; previous: number | null }>({ index: 0, previous: null });
@@ -171,7 +173,10 @@ export function Tonight({ picks, lang, controls, more }: {
       {controls}
 
       <section aria-labelledby="lain" className="px-4 pt-14 sm:px-8">
-        <h2 id="lain" className="board text-4xl uppercase">{dict.tonight.list}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <h2 id="lain" className="board text-4xl uppercase">{dict.tonight.list}</h2>
+          {together && several && <TogetherButton ids={visible.map((i) => picks[i].id)} lang={lang} />}
+        </div>
         <ol className="mt-5 border-t border-line">
           {picks.map((item, i) => !hidden.has(item.id) && (
             <li key={item.id} className="border-b border-line">

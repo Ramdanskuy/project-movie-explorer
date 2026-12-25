@@ -13,6 +13,7 @@ import { parseIds, SERVICES_COOKIE, SKIP_COOKIE } from "@/lib/cookies";
 import { GENRES, isLang, t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { href, SERVICES } from "@/lib/query";
+import { togetherReady } from "@/lib/room";
 import { primary, secondary } from "@/lib/styles";
 import type { Wish } from "@/lib/tmdb";
 
@@ -108,6 +109,7 @@ async function Result({ lang, q, not }: { lang: Lang; q: string; not: string[] }
     <Tonight
       picks={answer.picks}
       lang={lang}
+      together={togetherReady()}
       controls={
         <AskForm lang={lang} initial={q}>
           {understood}

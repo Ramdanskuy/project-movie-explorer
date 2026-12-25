@@ -9,6 +9,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
+- **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Tanpa akun.
 - **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
 - Bahasa Indonesia dan Inggris, tema terang dan gelap.
 
@@ -32,6 +33,15 @@ Asisten memakai Gemini API. Gemini hanya menerjemahkan kalimat menjadi saringan 
 
 Tanpa kedua nilai itu, fiturnya tidak tampil. Jangan membuka fitur ini untuk umum selama memakai jatah gratis: [syarat Gemini API](https://aistudio.google.com/docs/terms) melarang aplikasi yang mungkin dipakai anak di bawah 18 tahun, dan mewajibkan paket berbayar untuk pengguna di Eropa. Pada jatah gratis, Google juga boleh memakai teks yang dikirim untuk mengembangkan produknya.
 
+### Nonton bareng
+
+Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapus sendiri setelah 24 jam. Yang tersimpan hanya ID film dan ID acak per peramban, tanpa nama.
+
+1. Di Vercel, pasang integrasi Upstash for Redis dengan paket gratis, lalu hubungkan ke proyek ini. `KV_REST_API_URL` dan `KV_REST_API_TOKEN` terisi otomatis.
+2. Untuk mencobanya di laptop, salin kedua nilai itu ke `.env.local`.
+
+Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu perintah per bulan (satu layar yang terbuka memakai sekitar 900 per jam), dan database yang tidak dipakai sekitar 30 hari [dihapus oleh Upstash](https://upstash.com/docs/redis/help/faq).
+
 ## Struktur
 
 | Lokasi | Isi |
@@ -41,6 +51,7 @@ Tanpa kedua nilai itu, fiturnya tidak tampil. Jangan membuka fitur ini untuk umu
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
 | `src/lib/access.ts` | Kode akses untuk asisten |
+| `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, dan mencatat suara di Redis |
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
 | `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |

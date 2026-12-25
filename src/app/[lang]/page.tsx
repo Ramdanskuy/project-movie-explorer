@@ -10,6 +10,7 @@ import { parseIds, SKIP_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { MOODS, parseTonight, SERVICES, TIMES, tonightHref, type TonightQuery } from "@/lib/query";
+import { togetherReady } from "@/lib/room";
 import { primary, secondary } from "@/lib/styles";
 import { getTonight } from "@/lib/tmdb";
 
@@ -78,6 +79,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
       lang={lang}
       controls={controls}
       more={next}
+      together={togetherReady()}
     />
   );
 }

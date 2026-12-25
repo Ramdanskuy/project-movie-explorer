@@ -136,6 +136,11 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
 const toPick = ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services }: Film): Pick =>
   ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services });
 
+/** Film menurut ID, dengan urutan yang sama. Yang sudah dihapus dari TMDB dilewati. */
+export async function getPicks(lang: Lang, ids: number[]): Promise<Pick[]> {
+  return (await Promise.all(ids.map((id) => getFilm(lang, id)))).flatMap((film) => (film ? [toPick(film)] : []));
+}
+
 /** Satu halaman TMDB (20 film) untuk pilihan malam ini. */
 async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, page: number) {
   "use cache";
