@@ -1,0 +1,36 @@
+# Movie Explorer
+
+Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedia, suasana, dan layanan langganan; aplikasi menampilkan film yang cocok lengkap dengan jam selesainya.
+
+## Fitur
+
+- **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia.
+- **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
+- **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
+- **Watchlist:** film yang mau dan sudah ditonton, tersimpan di browser tanpa akun.
+- Bahasa Indonesia dan Inggris, tema terang dan gelap.
+
+## Menjalankan
+
+Butuh Node.js 20.9 atau lebih baru dan akun [TMDB](https://www.themoviedb.org).
+
+1. Pasang dependensi: `npm install`
+2. Salin `.env.example` menjadi `.env.local`, lalu isi `TMDB_TOKEN` dengan **API Read Access Token** dari [pengaturan API TMDB](https://www.themoviedb.org/settings/api).
+3. Jalankan: `npm run dev`, lalu buka http://localhost:3000
+
+Token hanya dibaca di server. Jangan memberi awalan `NEXT_PUBLIC_` dan jangan meng-commit `.env.local`.
+
+## Struktur
+
+| Lokasi | Isi |
+|---|---|
+| `src/app/[lang]` | Halaman untuk setiap bahasa |
+| `src/components` | Komponen tampilan |
+| `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
+| `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
+| `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |
+| `PRODUCT.md`, `DESIGN.md` | Keputusan produk dan desain |
+
+## Sumber data
+
+Data dan gambar film berasal dari TMDB. Produk ini memakai API TMDB, tetapi tidak didukung atau disertifikasi oleh TMDB. Data layanan streaming berasal dari JustWatch.

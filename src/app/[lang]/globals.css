@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --ground: #eef2fb;
+  --panel: #ffffff;
+  --ink: #10142b;
+  --muted: #4a5273;
+  --line: #c3cde8;
+  --accent: #1746d1;
+  --on-accent: #ffffff;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --ground: #10142b;
+  --panel: #1b2147;
+  --ink: #eef2fb;
+  --muted: #aab4da;
+  --line: #3a4478;
+  --accent: #ffc814;
+  --on-accent: #10142b;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-field: var(--field);
+  --color-on-field: var(--on-field);
+  --color-act: var(--act);
+  --color-on-act: var(--on-act);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-board: var(--font-passion), var(--font-archivo), system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Bidang cat baliho. Tombol utama memakai --act supaya selalu menonjol di atas catnya. */
+.field-blue { --field: #1746d1; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-red { --field: #cf2a14; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-green { --field: #0a7a4c; --on-field: #ffffff; --act: #ffc814; --on-act: #10142b; }
+.field-yellow { --field: #ffc814; --on-field: #10142b; --act: #10142b; --on-act: #ffffff; }
+
+@layer base {
+  html { scrollbar-color: var(--muted) var(--ground); }
+  body { background: var(--ground); color: var(--ink); caret-color: var(--accent); }
+  ::selection { background: #ffc814; color: #10142b; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  [class*="field-"] :focus-visible { outline-color: var(--on-field); }
+  a { text-underline-offset: 0.2em; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@utility board {
+  font-family: var(--font-board);
+  font-weight: 700;
+  line-height: 0.9;
+}
+
+/* Ganti film: empat panel warna lama terangkat dan membuka cat yang baru. */
+.repaint i {
+  position: absolute;
+  inset-block: 0;
+  width: 25.1%;
+  background: var(--old);
+  animation: lift 620ms var(--ease-out) both;
+}
+.repaint i:nth-child(2) { left: 25%; animation-delay: 60ms; }
+.repaint i:nth-child(3) { left: 50%; animation-delay: 120ms; }
+.repaint i:nth-child(4) { left: 75%; animation-delay: 180ms; }
+@keyframes lift {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 0 100% 0); }
+}
+
+@keyframes wait { 50% { opacity: 0.45; } }
+.wait { animation: wait 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .repaint { display: none; }
+  .wait { animation: none; }
+  * { scroll-behavior: auto !important; transition: none !important; }
+}

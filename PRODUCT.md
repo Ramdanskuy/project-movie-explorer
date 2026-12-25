@@ -1,0 +1,58 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Next.js, TypeScript, dan Tailwind CSS. Dipilih pengguna. Target deploy yang direkomendasikan: Vercel (belum dikonfirmasi).
+
+## Users
+
+Pemilik project dan teman-temannya, mahasiswa di Indonesia, yang ingin menonton film dan perlu memilih satu judul tanpa lama mencari.
+
+## Product Purpose
+
+Aplikasi pencari film untuk dipakai sehari-hari. Berhasil bila pengguna cepat menemukan satu film yang cocok dengan waktu, selera, dan layanan yang tersedia, lalu berhenti mencari.
+
+## Positioning
+
+Membantu memutuskan tontonan malam ini berdasarkan durasi, genre, suasana, dan tempat menontonnya di Indonesia, bukan sekadar memajang katalog.
+
+## Operating Context
+
+Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun laptop.
+
+## Capabilities and Constraints
+
+- Data film, gambar, dan ketersediaan layanan berasal dari TMDB. Data layanan streaming di TMDB disediakan JustWatch dan wajib diberi atribusi.
+- Aplikasi wajib memuat atribusi TMDB.
+- Token TMDB hanya boleh ada di server, tidak di kode atau browser.
+- Fitur yang dipertahankan dari versi lama: tren, populer, rating tertinggi, segera tayang, pencarian judul, filter genre, urutan, detail film, trailer, rekomendasi, riwayat pencarian, tema gelap dan terang.
+- Setiap film, pencarian, dan filter punya URL sendiri.
+- Tampilan dua bahasa, Indonesia dan Inggris. Sinopsis Indonesia yang kosong memakai versi Inggris.
+- Watchlist disimpan di perangkat, tanpa akun (usulan, belum dikonfirmasi).
+- "Suasana" bukan data TMDB; harus diterjemahkan dari genre atau kata kunci.
+
+## Brand Commitments
+
+- Nama: Movie Explorer.
+- Tidak meniru Netflix.
+
+## Evidence on Hand
+
+Data nyata dari TMDB. Tidak ada testimoni, jumlah pengguna, atau klaim lain; jangan dibuat-buat.
+
+## Product Principles
+
+1. Bantu memutuskan, bukan menambah pilihan.
+2. Waktu pengguna adalah batasan utama; durasi selalu terlihat.
+3. Tampilkan hanya film yang benar-benar layak dan bisa ditonton.
+4. Bila gagal, jelaskan sebabnya dan beri jalan keluar.
+
+## Accessibility & Inclusion
+
+Semua fungsi bisa dipakai dengan keyboard. Belum ada standar khusus yang ditetapkan.
