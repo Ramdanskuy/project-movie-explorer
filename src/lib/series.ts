@@ -3,7 +3,7 @@ import { cacheLife } from "next/cache";
 import { AHEAD, fit, LONGEST, sum, type Episode, type Season } from "./episodes";
 import { TV_GENRES, type Lang } from "./i18n";
 import type { Mood, SeriesQuery } from "./query";
-import { asFilm, collect, day, LANGUAGE, REGION, readOffers, readTrailer, tmdb, toCard, type Film, type Pick, type RawExtras, type RawSeries } from "./tmdb";
+import { asFilm, collect, day, LANGUAGE, REGION, readOffers, readTrailer, tmdb, toCard, toNamed, type Film, type Named, type Pick, type RawExtras, type RawSeries } from "./tmdb";
 
 // Genre serial di TMDB berbeda dari genre film: tidak ada horor atau thriller.
 const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
@@ -17,8 +17,8 @@ const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
 type RawEpisode = { episode_number: number; name: string; runtime: number | null; air_date: string | null };
 type RawSeason = { episodes: RawEpisode[] };
 type RawDetail = RawSeries & RawExtras & {
-  created_by: { name: string }[];
-  aggregate_credits: { cast: { name: string }[] };
+  created_by: Named[];
+  aggregate_credits: { cast: Named[] };
   recommendations: { results: RawSeries[] };
   status: string;
   seasons: { season_number: number; episode_count: number; air_date: string | null }[];
@@ -26,7 +26,7 @@ type RawDetail = RawSeries & RawExtras & {
 };
 
 export type Series = Omit<Film, "directors" | "runtime"> & {
-  creators: string[];
+  creators: Named[];
   /** Nomor musim yang sudah tayang, tanpa episode spesial. */
   seasons: number[];
   first: Season;
@@ -78,8 +78,8 @@ export async function getSeries(lang: Lang, id: number): Promise<Series | null> 
     overviewInEnglish: lang !== "en" && !local && raw.overview !== "",
     release: raw.first_air_date ?? "",
     genres: raw.genres.map((g) => TV_GENRES[g.id]?.[lang] ?? g.name),
-    creators: raw.created_by.map((c) => c.name).slice(0, 4),
-    cast: raw.aggregate_credits.cast.slice(0, 6).map((c) => c.name),
+    creators: raw.created_by.slice(0, 4).map(toNamed),
+    cast: raw.aggregate_credits.cast.slice(0, 6).map(toNamed),
     trailer: readTrailer(raw),
     services,
     offers,

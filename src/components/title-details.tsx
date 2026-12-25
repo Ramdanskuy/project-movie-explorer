@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
-import type { Film } from "@/lib/tmdb";
+import type { Film, Named } from "@/lib/tmdb";
 
 function Offers({ label, names }: { label: string; names: string[] }) {
   if (names.length === 0) return null;
@@ -14,7 +15,7 @@ function Offers({ label, names }: { label: string; names: string[] }) {
 /** Sinopsis, fakta, dan tempat menonton; sama untuk film dan serial. */
 export function TitleDetails({ item, facts, lang }: {
   item: Pick<Film, "overview" | "overviewInEnglish" | "offers">;
-  facts: (readonly [label: string, value: string])[];
+  facts: (readonly [label: string, value: React.ReactNode])[];
   lang: Lang;
 }) {
   const dict = t(lang).film;
@@ -52,6 +53,18 @@ export function TitleDetails({ item, facts, lang }: {
         )}
       </section>
     </div>
+  );
+}
+
+/** Nama yang membuka halaman karyanya. */
+export function People({ people, lang }: { people: Named[]; lang: Lang }) {
+  if (people.length === 0) return null;
+  return (
+    <span className="-my-2.5 flex flex-wrap gap-x-5">
+      {people.map(({ id, name }) => (
+        <Link key={id} href={`/${lang}/person/${id}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:decoration-2">{name}</Link>
+      ))}
+    </span>
   );
 }
 

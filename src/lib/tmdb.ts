@@ -47,9 +47,13 @@ export type RawExtras = {
 };
 type RawDetail = Raw & RawExtras & {
   runtime: number | null;
-  credits: { cast: { name: string }[]; crew: { name: string; job: string }[] };
+  credits: { cast: Named[]; crew: (Named & { job: string })[] };
   recommendations: { results: Raw[] };
 };
+
+/** Orang yang bisa dibuka halamannya. */
+export type Named = { id: number; name: string };
+export const toNamed = ({ id, name }: Named): Named => ({ id, name });
 
 export type FilmCard = { id: number; title: string; year: string; poster: string | null; rating: number | null };
 /** Hanya untuk serial: episode yang muat malam ini. `runtime` film lalu berisi jumlah durasinya. */
@@ -59,8 +63,8 @@ export type Film = Pick & {
   votes: number;
   overviewInEnglish: boolean;
   release: string;
-  directors: string[];
-  cast: string[];
+  directors: Named[];
+  cast: Named[];
   trailer?: string;
   offers: { link?: string; stream: string[]; free: string[]; rent: string[]; buy: string[] };
   similar: FilmCard[];
@@ -140,8 +144,8 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
     overviewInEnglish: lang !== "en" && !local && raw.overview !== "",
     release: raw.release_date ?? "",
     genres: raw.genres.map((g) => GENRES[g.id]?.[lang] ?? g.name),
-    directors: raw.credits.crew.filter((c) => c.job === "Director").map((c) => c.name),
-    cast: raw.credits.cast.slice(0, 6).map((c) => c.name),
+    directors: raw.credits.crew.filter((c) => c.job === "Director").map(toNamed),
+    cast: raw.credits.cast.slice(0, 6).map(toNamed),
     trailer: readTrailer(raw),
     ...readOffers(raw),
     similar: raw.recommendations.results.slice(0, 10).map((item) => toCard(item, lang)),

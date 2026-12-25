@@ -5,8 +5,9 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 ## Fitur
 
 - **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Layanan yang dipilih diingat, dan film yang sudah ditonton atau ditandai "Tidak tertarik" dilewati.
-- **Jelajah:** pencarian judul, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
+- **Jelajah:** pencarian judul dan nama orang, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
+- **Aktor dan sutradara:** ketuk nama di halaman film atau serial, atau cari namanya, untuk melihat karya mereka dan mana yang bisa ditonton malam ini.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
 - **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
@@ -52,6 +53,7 @@ Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu pe
 | `src/components` | Komponen tampilan |
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
 | `src/lib/series.ts` | Data serial dari TMDB; durasi dihitung per episode |
+| `src/lib/person.ts` | Karya aktor dan sutradara, serta pencarian nama |
 | `src/lib/episodes.ts` | Hitungan berapa episode yang muat |
 | `src/lib/my-series.ts` | Serial yang diikuti dan episode berikutnya, tersimpan di perangkat |
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |

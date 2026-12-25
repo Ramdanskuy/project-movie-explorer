@@ -6,7 +6,7 @@ import { TimeBoard } from "@/components/clock";
 import { FilmGrid } from "@/components/film-grid";
 import { SaveButton, SeenButton, SeenStamp } from "@/components/list-buttons";
 import { Poster } from "@/components/poster";
-import { longDate, TitleDetails } from "@/components/title-details";
+import { longDate, People, TitleDetails } from "@/components/title-details";
 import { Trailer } from "@/components/trailer";
 import { field, titleSize } from "@/lib/styles";
 import { t, type Lang } from "@/lib/i18n";
@@ -63,8 +63,8 @@ async function Detail({ lang, params }: { lang: Lang; params: Params }) {
         item={film}
         lang={lang}
         facts={[
-          [dict.director, film.directors.join(", ")],
-          [dict.cast, film.cast.join(", ")],
+          [dict.director, film.directors.length > 0 && <People people={film.directors} lang={lang} />],
+          [dict.cast, film.cast.length > 0 && <People people={film.cast} lang={lang} />],
           [dict.genres, film.genres.join(", ")],
           [dict.release, longDate(film.release, lang)],
         ]}

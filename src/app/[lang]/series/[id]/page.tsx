@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FilmGrid } from "@/components/film-grid";
 import { SeriesPlan } from "@/components/series-plan";
-import { longDate, TitleDetails } from "@/components/title-details";
+import { longDate, People, TitleDetails } from "@/components/title-details";
 import { Trailer } from "@/components/trailer";
 import { parseIds, TIME_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
@@ -43,8 +43,8 @@ async function Detail({ lang, params }: { lang: Lang; params: Params }) {
           item={series}
           lang={lang}
           facts={[
-            [dict.creators, series.creators.join(", ")],
-            [film.cast, series.cast.join(", ")],
+            [dict.creators, series.creators.length > 0 && <People people={series.creators} lang={lang} />],
+            [film.cast, series.cast.length > 0 && <People people={series.cast} lang={lang} />],
             [film.genres, series.genres.join(", ")],
             [dict.firstAired, longDate(series.release, lang)],
           ]}

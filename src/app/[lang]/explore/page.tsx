@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Chip, ChipGroup } from "@/components/chip";
 import { FilmGrid, GridSkeleton } from "@/components/film-grid";
+import { Poster } from "@/components/poster";
 import { secondary } from "@/lib/styles";
 import { SearchForm } from "@/components/search-form";
 import { GENRES, t, TV_GENRES, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { href, KINDS, parseExplore, parseKind, SORTS, type ExploreQuery, type Kind } from "@/lib/query";
+import { searchPeople, type PersonCard } from "@/lib/person";
 import { getExplore, type FilmCard } from "@/lib/tmdb";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,14 +28,43 @@ function Nothing({ lang }: { lang: Lang }) {
 
 const PREVIEW = 10;
 
-/** Pencarian memeriksa film dan serial sekaligus, jadi pengguna tidak perlu tahu jenisnya lebih dulu. */
+/** Baris ringkas di atas film, supaya mencari nama orang langsung ketemu tanpa menggeser hasil judul jauh ke bawah. */
+function People({ people, lang }: { people: PersonCard[]; lang: Lang }) {
+  const dict = t(lang);
+  if (people.length === 0) return null;
+  return (
+    <section aria-labelledby="orang" className="mt-8">
+      <h2 id="orang" className="board mb-4 text-3xl uppercase">{dict.explore.people}</h2>
+      <ul className="grid gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
+        {people.map(({ id, name, photo, department }) => (
+          <li key={id}>
+            <Link href={`/${lang}/person/${id}`} className="group flex items-center gap-4 bg-panel pr-3">
+              <Poster src={photo} title="" sizes="64px" className="h-20 w-14 shrink-0" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold group-hover:underline">{name}</span>
+                <span className="block text-sm text-muted">{dict.person.departments[department] ?? dict.person.crew}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Pencarian memeriksa film, serial, dan orang sekaligus, jadi pengguna tidak perlu tahu jenisnya lebih dulu. */
 async function SearchResults({ lang, q }: { lang: Lang; q: string }) {
   const dict = t(lang).explore;
-  const found = await Promise.all(KINDS.map(async (kind) => ({ kind, ...(await getExplore(lang, { kind, q, sort: "populer", page: 1 })) })));
+  const [people, ...found] = await Promise.all([
+    searchPeople(q),
+    ...KINDS.map(async (kind) => ({ kind, ...(await getExplore(lang, { kind, q, sort: "populer", page: 1 })) })),
+  ]);
   const same = (films: FilmCard[]) => films.some((film) => film.title.toLowerCase() === q.toLowerCase());
   const filled = found.filter(({ films }) => films.length > 0);
   // Serial naik ke atas hanya bila judulnya persis dan tidak ada film dengan judul itu.
   if (filled.length > 1 && !same(filled[0].films) && same(filled[1].films)) filled.reverse();
+  // Judul yang persis sama biasanya yang dicari, jadi nama orang turun ke bawah.
+  const titleFirst = filled.some(({ films }) => same(films)) && !people.some((person) => person.name.toLowerCase() === q.toLowerCase());
   const all = (kind: Kind) => href(`/${lang}/explore`, { q, kind });
 
   return (
@@ -43,7 +74,8 @@ async function SearchResults({ lang, q }: { lang: Lang; q: string }) {
         <SearchForm key={q} lang={lang} initial={q} />
       </div>
       <Link href={`/${lang}/explore`} className="mt-4 inline-block py-2 font-semibold underline">{dict.clear}</Link>
-      {filled.length === 0 && <Nothing lang={lang} />}
+      {!titleFirst && <People people={people} lang={lang} />}
+      {filled.length + people.length === 0 && <Nothing lang={lang} />}
       {filled.map(({ kind, films, pages }) => (
         <section key={kind} aria-labelledby={kind} className="mt-10">
           <h2 id={kind} className="board mb-5 text-4xl uppercase">{dict.kinds[kind]}</h2>
@@ -51,6 +83,7 @@ async function SearchResults({ lang, q }: { lang: Lang; q: string }) {
           {(films.length > PREVIEW || pages > 1) && <Link href={all(kind)} className={`${secondary} mt-8 hover:bg-ink hover:text-ground`}>{dict.allOf[kind]}</Link>}
         </section>
       ))}
+      {titleFirst && <People people={people} lang={lang} />}
     </div>
   );
 }
