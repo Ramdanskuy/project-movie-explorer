@@ -45,6 +45,14 @@ Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapu
 
 Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu perintah per bulan (satu layar yang terbuka memakai sekitar 900 per jam), dan database yang tidak dipakai sekitar 30 hari [dihapus oleh Upstash](https://upstash.com/docs/redis/help/faq).
 
+## Uji otomatis
+
+Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, build, lalu semua fitur. Hasilnya ada di tab **Actions**, dan GitHub mengirim email bila gagal. Di laptop: `npm test` (Node.js 22 atau lebih baru).
+
+- Tidak butuh kunci apa pun. TMDB dan Gemini diganti data karangan di folder `uji`, jadi perubahan di TMDB atau Gemini sendiri tidak terdeteksi.
+- Nonton bareng dan sinkron diuji dengan Redis sungguhan. Di laptop keduanya dilewati, kecuali `REDIS_URL` diisi alamat Redis khusus uji.
+- `npm test` mengisi folder `.next` dengan data karangan. Jalankan `npm run build` lagi sebelum `npm start`.
+
 ## Struktur
 
 | Lokasi | Isi |
@@ -67,6 +75,8 @@ Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu pe
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
 | `src/lib/i18n.ts` | Teks dua bahasa dan nama genre |
+| `uji` | Uji otomatis, data karangan, dan tiruan layanan luar |
+| `.github/workflows/uji.yml` | Menjalankan uji di GitHub |
 | `PRODUCT.md`, `DESIGN.md` | Keputusan produk dan desain |
 
 ## Sumber data
