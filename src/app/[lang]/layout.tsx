@@ -22,11 +22,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: `Movie Explorer: ${t(lang).tonight.title}`, template: "%s | Movie Explorer" },
     description: t(lang).description,
+    manifest: `/${lang}/app.webmanifest`,
+    appleWebApp: { title: "Movie Explorer" },
   };
 }
 
 // Dijalankan sebelum halaman tampil supaya temanya tidak berkedip.
-const themeScript = `try{var s=localStorage.getItem("movie-explorer:theme")}catch(e){}document.documentElement.dataset.theme=s||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`;
+// theme-color mewarnai bilah status HP; nilainya sama dengan --ground di globals.css.
+const themeScript = `try{var s=localStorage.getItem("movie-explorer:theme")}catch(e){}var d=s||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"),m=document.createElement("meta");document.documentElement.dataset.theme=d;m.name="theme-color";m.content=d==="dark"?"#10142b":"#eef2fb";document.head.append(m)`;
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const lang = await getLang();

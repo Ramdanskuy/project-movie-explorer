@@ -6,6 +6,7 @@ function toggle() {
   const root = document.documentElement;
   const theme = root.dataset.theme === "dark" ? "light" : "dark";
   root.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--ground"));
   try {
     localStorage.setItem("movie-explorer:theme", theme);
   } catch {
