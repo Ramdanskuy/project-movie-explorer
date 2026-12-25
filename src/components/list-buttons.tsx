@@ -1,0 +1,44 @@
+"use client";
+
+import { Bookmark, BookmarkCheck, Eye, EyeOff } from "lucide-react";
+import { t, type Lang } from "@/lib/i18n";
+import { secondary } from "@/lib/styles";
+import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
+
+type Props = { film: Omit<Entry, "seen">; lang: Lang };
+
+export function SaveButton({ film, lang }: Props) {
+  const dict = t(lang).list;
+  const entry = useWatchlist().find((e) => e.id === film.id);
+  const saved = entry !== undefined && !entry.seen;
+  const Icon = saved ? BookmarkCheck : Bookmark;
+  return (
+    <button type="button" aria-pressed={saved} onClick={() => (saved ? removeEntry(film.id) : saveEntry(film, false))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>
+      <Icon className="size-5" aria-hidden />
+      {saved ? dict.saved : dict.save}
+    </button>
+  );
+}
+
+export function SeenButton({ film, lang }: Props) {
+  const dict = t(lang).list;
+  const seen = useWatchlist().some((e) => e.id === film.id && e.seen);
+  const Icon = seen ? EyeOff : Eye;
+  return (
+    <button type="button" onClick={() => (seen ? removeEntry(film.id) : saveEntry(film, true))} className={`${secondary} hover:bg-on-field hover:text-field`}>
+      <Icon className="size-5" aria-hidden />
+      {seen ? dict.unmarkSeen : dict.markSeen}
+    </button>
+  );
+}
+
+/** Cap di atas poster untuk film yang sudah ditonton. */
+export function SeenStamp({ id, lang, small }: { id: number; lang: Lang; small?: boolean }) {
+  const seen = useWatchlist().some((e) => e.id === id && e.seen);
+  if (!seen) return null;
+  return (
+    <span className={`board bg-[#ffc814] text-[#10142b] uppercase ${small ? "px-1.5 py-1 text-sm" : "absolute top-6 left-0 z-1 px-4 py-2.5 text-2xl"}`}>
+      {t(lang).list.seen}
+    </span>
+  );
+}

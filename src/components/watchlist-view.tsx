@@ -1,0 +1,60 @@
+"use client";
+
+import Link from "next/link";
+import { X } from "lucide-react";
+import { t, type Lang } from "@/lib/i18n";
+import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
+import { EndTime } from "./clock";
+import { Message } from "./message";
+import { primary } from "@/lib/styles";
+import { Poster } from "./poster";
+
+function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang: Lang }) {
+  const dict = t(lang);
+  if (entries.length === 0) return null;
+  return (
+    <section className="mt-12">
+      <h2 className="board text-3xl uppercase">{title}</h2>
+      <ul className="mt-4 border-t border-line">
+        {entries.map((entry) => (
+          <li key={entry.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-x-4 border-b border-line sm:gap-x-6">
+            <Poster src={entry.poster} title="" sizes="64px" className="h-24 w-16" />
+            <div className="min-w-0 py-3">
+              <Link href={`/${lang}/film/${entry.id}`} className="board text-2xl uppercase hover:underline">{entry.title}</Link>
+              <p className="mt-1 flex flex-wrap gap-x-3 text-muted">
+                <span>{[entry.year, entry.runtime ? `${entry.runtime} ${dict.film.minutes}` : dict.film.unknownRuntime].filter(Boolean).join(" · ")}</span>
+                {!entry.seen && <EndTime runtime={entry.runtime} lang={lang} />}
+              </p>
+              <button type="button" onClick={() => saveEntry(entry, !entry.seen)} className="py-2 font-semibold underline">
+                {entry.seen ? dict.list.unmarkSeen : dict.list.markSeen}
+              </button>
+            </div>
+            <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="grid size-11 place-items-center hover:bg-ink hover:text-ground">
+              <X className="size-5" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function WatchlistView({ lang }: { lang: Lang }) {
+  const entries = useWatchlist();
+  const dict = t(lang).list;
+  if (entries.length === 0)
+    return (
+      <Message title={dict.emptyTitle} body={dict.emptyBody}>
+        <Link href={`/${lang}`} className={primary}>{dict.emptyAction}</Link>
+      </Message>
+    );
+  const want = entries.filter((e) => !e.seen).sort((a, b) => (a.runtime ?? Infinity) - (b.runtime ?? Infinity));
+  return (
+    <div className="px-4 pt-8 sm:px-8 sm:pt-12">
+      <h1 className="board text-5xl uppercase sm:text-7xl">{dict.title}</h1>
+      <p className="mt-3 text-muted">{dict.note}</p>
+      <Rows title={dict.want} entries={want} lang={lang} />
+      <Rows title={dict.done} entries={entries.filter((e) => e.seen)} lang={lang} />
+    </div>
+  );
+}
