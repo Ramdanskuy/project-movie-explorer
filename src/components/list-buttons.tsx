@@ -3,9 +3,9 @@
 import { Bookmark, BookmarkCheck, Eye, EyeOff } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { secondary } from "@/lib/styles";
-import { follow, unfollow, useFollowing } from "@/lib/my-series";
+import { follow, hasStarted, rateSeries, unfollow, useFollowing } from "@/lib/my-series";
 import type { Pick, Plan } from "@/lib/tmdb";
-import { TASTES } from "@/lib/sync-items";
+import { TASTES, type Taste } from "@/lib/sync-items";
 import { rate, removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
 
 type Props = { film: Omit<Entry, "seen">; lang: Lang };
@@ -48,20 +48,30 @@ export function SeenButton({ film, lang }: Props) {
   );
 }
 
-/** Penilaian satu ketukan untuk film yang sudah ditonton. Mengetuk pilihan yang sama membatalkannya. */
-export function TasteButtons({ id, title, lang, onField }: { id: number; title: string; lang: Lang; onField?: boolean }) {
+type TasteProps = { id: number; title: string; lang: Lang; onField?: boolean };
+
+export function FilmTaste(props: TasteProps) {
+  const entry = useWatchlist().find((e) => e.id === props.id);
+  return entry?.seen ? <TasteButtons {...props} label={t(props.lang).list.rate} value={entry.taste} onRate={rate} /> : null;
+}
+
+export function SeriesTaste(props: TasteProps) {
+  const entry = useFollowing().find((e) => e.id === props.id);
+  return entry && hasStarted(entry) ? <TasteButtons {...props} label={t(props.lang).series.rate} value={entry.taste} onRate={rateSeries} /> : null;
+}
+
+/** Penilaian satu ketukan. Mengetuk pilihan yang sama membatalkannya. */
+function TasteButtons({ id, title, lang, onField, label, value, onRate }: TasteProps & { label: string; value?: Taste; onRate: (id: number, taste?: Taste) => void }) {
   const dict = t(lang).list;
-  const entry = useWatchlist().find((e) => e.id === id);
-  if (!entry?.seen) return null;
   const paint = onField
     ? "min-h-12 border-current hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field"
     : "min-h-11 border-line hover:border-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent";
   return (
-    <div role="group" aria-label={`${dict.rate} ${title}`}>
-      {onField && <p aria-hidden className="mb-2 text-lg font-semibold">{dict.rate}</p>}
+    <div role="group" aria-label={`${label} ${title}`}>
+      {onField && <p aria-hidden className="mb-2 text-lg font-semibold">{label}</p>}
       <div className="flex flex-wrap gap-2">
         {TASTES.map((taste) => (
-          <button key={taste} type="button" aria-pressed={entry.taste === taste} onClick={() => rate(id, entry.taste === taste ? undefined : taste)} className={`border-2 px-3 font-semibold whitespace-nowrap ${paint}`}>
+          <button key={taste} type="button" aria-pressed={value === taste} onClick={() => onRate(id, value === taste ? undefined : taste)} className={`border-2 px-3 font-semibold whitespace-nowrap ${paint}`}>
             {dict.tastes[taste]}
           </button>
         ))}

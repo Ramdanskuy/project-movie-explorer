@@ -11,6 +11,7 @@ import type { Series } from "@/lib/series";
 import { field, secondary, titleSize } from "@/lib/styles";
 import { Backdrop } from "./backdrop";
 import { EndTime, TimeBoard } from "./clock";
+import { SeriesTaste } from "./list-buttons";
 import { NewStamp } from "./my-series";
 import { Poster } from "./poster";
 
@@ -203,6 +204,7 @@ export function SeriesPlan({ series, lang, airs, children }: { series: Series; l
               )}
             </p>
           </div>
+          <SeriesTaste id={series.id} title={series.title} lang={lang} onField />
         </div>
         <Poster src={series.poster} title={series.title} sizes="(min-width: 768px) 30vw, 100vw" eager className="aspect-2/3 w-full md:aspect-auto md:h-full" />
       </div>

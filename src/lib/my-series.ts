@@ -1,8 +1,8 @@
 "use client";
 
-import { FOLLOWING_COOKIE, SKIP_SERIES_COOKIE, writeIds } from "./cookies";
+import { FOLLOWING_COOKIE, SKIP_SERIES_COOKIE, writeIds, writeRated } from "./cookies";
 import { createStore } from "./store";
-import { rankSeries } from "./sync-items";
+import { rankSeries, type Taste } from "./sync-items";
 
 /**
  * Serial yang diikuti di perangkat ini. `season` dan `episode` menunjuk episode berikutnya yang akan ditonton,
@@ -20,6 +20,7 @@ export type Following = {
   hidden?: boolean;
   /** Ada episode baru setelah semuanya ditonton. Hilang begitu posisinya diubah. */
   news?: "baru" | "dilihat";
+  taste?: Taste;
   at?: number;
 };
 type Basic = Pick<Following, "id" | "title" | "year" | "poster">;
@@ -30,9 +31,10 @@ const MAX_SKIP = 400;
 function sync(entries: Following[]) {
   writeIds(SKIP_SERIES_COOKIE, entries.slice(0, MAX_SKIP).map((e) => e.id));
   writeIds(FOLLOWING_COOKIE, entries.filter((e) => !e.hidden && !e.done).map((e) => e.id).slice(0, 3));
+  writeRated("series", entries);
 }
 export const seriesStore = createStore<Following>("movie-explorer:series", rankSeries, sync);
-const { read, find, put, remove, patch, useEntries } = seriesStore;
+const { read, find, put, remove, change, patch, useEntries } = seriesStore;
 
 export const syncSeries = () => sync(read());
 
@@ -44,9 +46,18 @@ const basic = ({ id, title, year, poster }: Basic): Basic => ({ id, title, year,
 
 export const unfollow = remove;
 export const findFollowing = find;
-export const restore = (id: number, before: Following | undefined) => (before ? put(before) : unfollow(id));
+/** Mengembalikan keadaan sebelumnya. Penilaian yang dibuat sesudahnya tidak ikut dibatalkan. */
+export const restore = (id: number, before: Following | undefined) => (before ? put({ ...before, taste: find(id)?.taste ?? before.taste }) : unfollow(id));
 
-export const follow = (series: Basic, at: Pick<Following, "season" | "episode" | "ahead" | "done">) => put({ ...basic(series), ...at });
+/** Memindahkan posisi menonton. Penilaiannya tetap. */
+export function follow(series: Basic, at: Pick<Following, "season" | "episode" | "ahead" | "done">) {
+  const taste = find(series.id)?.taste;
+  put({ ...basic(series), ...at, ...(taste && { taste }) });
+}
+
+export const rateSeries = (id: number, taste: Taste | undefined) => change(id, { taste });
+/** Penilaian baru ditawarkan setelah ada episode yang ditonton. */
+export const hasStarted = (e: Following) => !e.hidden && Boolean(e.done || e.season > 1 || e.episode > 1);
 
 /** Memperbarui durasi episode berikutnya tanpa mengubah urutan daftar. */
 export const refresh = patch;

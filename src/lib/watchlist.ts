@@ -1,6 +1,6 @@
 "use client";
 
-import { DISLIKED_COOKIE, LIKED_COOKIE, SKIP_COOKIE, writeIds } from "./cookies";
+import { SKIP_COOKIE, writeIds, writeRated } from "./cookies";
 import { createStore } from "./store";
 import { rankFilm, type Taste } from "./sync-items";
 
@@ -10,13 +10,10 @@ export type Entry = { id: number; title: string; year: string; poster: string | 
 const EMPTY: Entry[] = [];
 const MAX_SKIP = 400; // Batas ukuran cookie sekitar 4 KB; yang dibuang adalah tanda terlama.
 
-const MAX_RATED = 8; // Selera terbaru sudah cukup, dan setiap film menambah satu permintaan ke TMDB.
 
 function skip(entries: Entry[]) {
   writeIds(SKIP_COOKIE, entries.filter((e) => e.seen || e.hidden).slice(0, MAX_SKIP).map((e) => e.id));
-  const latest = [...entries].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  for (const [cookie, taste] of [[LIKED_COOKIE, "suka"], [DISLIKED_COOKIE, "kurang"]] as const)
-    writeIds(cookie, latest.filter((e) => e.seen && e.taste === taste).slice(0, MAX_RATED).map((e) => e.id));
+  writeRated("film", entries.filter((e) => e.seen));
 }
 export const filmStore = createStore<Entry>("movie-explorer:watchlist", rankFilm, skip);
 const { read, find, put, remove, change, useEntries } = filmStore;

@@ -15,6 +15,7 @@ import { getLang } from "@/lib/lang";
 import { href, SERVICES } from "@/lib/query";
 import { togetherReady } from "@/lib/room";
 import { primary, secondary } from "@/lib/styles";
+import { readRated } from "@/lib/taste";
 import type { Wish } from "@/lib/tmdb";
 
 type Params = PageProps<"/[lang]/ask">["searchParams"];
@@ -88,7 +89,7 @@ async function Result({ lang, q, not }: { lang: Lang; q: string; not: string[] }
   const jar = await cookies();
   const skip = new Set([...parseIds(jar.get(SKIP_COOKIE)?.value), ...not].map(Number));
   const on = SERVICES.map((s) => s.id).filter((id) => parseIds(jar.get(SERVICES_COOKIE)?.value).includes(id));
-  const answer = await ask(lang, q, on, skip);
+  const answer = await ask(lang, q, on, skip, readRated(jar, "film"));
   const dict = t(lang).ask;
   const understood = "wish" in answer && (
     <p className="mt-4 max-w-[80ch]"><strong>{dict.understood}:</strong> {summary(lang, answer.wish)}</p>

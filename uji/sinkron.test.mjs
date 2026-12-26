@@ -97,6 +97,9 @@ describe("sinkron", { skip: tanpaRedis }, () => {
     await a.sinkron(0, [catat(film(1, { seen: true, taste: "suka" }), kini), catat(film(2, { seen: true, taste: "<b>" }), kini), catat(film(3, { taste: "suka" }), kini)]);
     const { f } = (await b.sinkron()).isi;
     assert.deepEqual([1, 2, 3].map((id) => cari(f, id).data.taste), ["suka", undefined, undefined]);
+    await a.sinkron(0, [], [catat(serial(1, 1, 3, { taste: "kurang" }), kini), catat(serial(2, 1, 3, { taste: 7 }), kini), catat(serial(3, 1, 1, { hidden: true, taste: "suka" }), kini)]);
+    const { s } = (await b.sinkron()).isi;
+    assert.deepEqual([1, 2, 3].map((id) => cari(s, id).data.taste), ["kurang", undefined, undefined]);
   });
 
   test("grup terpisah, dan data terhapus setelah semua perangkat putus", async () => {

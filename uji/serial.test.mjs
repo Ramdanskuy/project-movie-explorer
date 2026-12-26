@@ -28,6 +28,30 @@ test("waktu dan layanan diingat, serial yang diikuti dilewati", async () => {
   assert.ok(sisa.length >= 5 && !sisa.some((id) => tiga.includes(id)));
 });
 
+test("selera serial: yang mirip didahulukan dan pilihan lain tetap dipatuhi", async () => {
+  const cookie = "suka-serial=2; lewati-serial=2";
+  const [biasa, selera, berikut, singkat, netflix, film] = (await Promise.all([
+    buka("/id/series"), buka("/id/series", { cookie }), buka("/id/series?set=1", { cookie }), buka("/id/series?time=60", { cookie }), buka("/id/series?on=8", { cookie }), buka("/id", { cookie }),
+  ])).map(pilihan);
+  assert.ok(biasa.every((p) => !p.reason) && film.every((p) => !p.reason), "ada alasan padahal belum ada penilaian");
+  assert.equal(selera[0].reason, "Karena kamu suka Serial Uji 2.");
+  assert.ok(selera.length <= 10 && new Set(selera.map((p) => p.id)).size === selera.length);
+  assert.ok(!selera.some((p) => p.id === 2 || berikut.some((q) => q.id === p.id)), "serial berulang");
+  assert.ok(singkat.length > 0 && singkat.every((p) => p.runtime <= 60));
+  assert.ok(netflix.length > 0 && netflix.every((p) => p.services.includes("Netflix")));
+  // Rencana episodenya sama, entah serialnya datang dari selera atau dari yang populer.
+  for (const { id, runtime, plan } of selera) assert.equal(runtime, cariSerial(id).musim.flat().slice(0, plan.count).reduce((jumlah, e) => jumlah + e.runtime, 0));
+});
+
+test("selera serial: kurang suka menurunkan serial segenre, dan penilaian ngawur diabaikan", async () => {
+  const biasa = idPilihan(await buka("/id/series"));
+  const tolak = biasa[0];
+  const segenre = (id) => cariSerial(id).genre_ids.some((g) => cariSerial(tolak).genre_ids.includes(g));
+  const urutan = idPilihan(await buka("/id/series", { cookie: `kurang-serial=${tolak}; lewati-serial=${tolak}` }));
+  assert.ok(!segenre(urutan[0]) && urutan.length >= 5);
+  assert.deepEqual(idPilihan(await buka("/id/series", { cookie: "suka-serial=<x>.-1.999999999; kurang-serial=abc" })), biasa);
+});
+
 test("halaman serial lengkap", async () => {
   const [tayang, inggris, panjang, asing] = await Promise.all(["/id/series/501", "/en/series/501", "/id/series/503", "/id/series/999999999"].map((a) => buka(a)));
   for (const isi of ["Serial Tayang", "Sampai episode mana?", 'href="/id/person/525"']) assert.ok(tayang.html.includes(isi), `tidak ada: ${isi}`);

@@ -10,8 +10,8 @@ import { FOLLOWING_COOKIE, parseIds, SERVICES_COOKIE, SKIP_SERIES_COOKIE, TIME_C
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { parseSeries, tonightHref } from "@/lib/query";
-import { getTonightSeries } from "@/lib/series";
 import { primary, secondary } from "@/lib/styles";
+import { getSeriesFor, readRated } from "@/lib/taste";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { title, description } = t(await getLang()).series;
@@ -22,7 +22,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
   const jar = await cookies();
   const ids = (name: string) => parseIds(jar.get(name)?.value);
   const query = parseSeries(await searchParams, ids(SERVICES_COOKIE), ids(TIME_COOKIE)[0]);
-  const { picks, next } = await getTonightSeries(lang, query, new Set(ids(SKIP_SERIES_COOKIE).map(Number)));
+  const { picks, next } = await getSeriesFor(lang, query, new Set(ids(SKIP_SERIES_COOKIE).map(Number)), readRated(jar, "series"));
   const { tonight, series } = t(lang);
   const to = (change: Partial<typeof query>) => tonightHref(lang, { ...query, ...change }, "/series");
   const more = next !== null ? { href: to({ set: next }), label: tonight.more } : query.set > 0 ? { href: to({ set: 0 }), label: tonight.restart } : null;

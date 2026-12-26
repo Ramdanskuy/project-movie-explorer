@@ -5,9 +5,10 @@ import { X } from "lucide-react";
 import { useEffect } from "react";
 import { fit } from "@/lib/episodes";
 import { t, type Lang } from "@/lib/i18n";
-import { unfollow, useFollowingOrNull, type Following } from "@/lib/my-series";
+import { hasStarted, unfollow, useFollowingOrNull, type Following } from "@/lib/my-series";
 import { markNewsSeen } from "@/lib/new-episodes";
 import { EndTime } from "./clock";
+import { SeriesTaste } from "./list-buttons";
 import { Poster } from "./poster";
 
 const SHOWN = 3;
@@ -83,12 +84,15 @@ export function SeriesRows({ entries, lang }: { entries: Following[]; lang: Lang
     [dict.series.finished, entries.filter((e) => !e.hidden && e.done)],
     [dict.series.hiddenList, entries.filter((e) => e.hidden)],
   ] as const;
+  // Keterangannya cukup sekali, di kelompok pertama yang punya serial untuk dinilai.
+  const noted = entries.some((e) => e.taste) ? undefined : groups.find(([, list]) => list.some(hasStarted))?.[0];
   return groups.map(([title, list]) => list.length > 0 && (
     <section key={title} className="mt-12">
       <h2 className="board text-3xl uppercase">{title}</h2>
+      {title === noted && <p className="mt-2 max-w-[65ch] text-muted">{dict.series.rateNote}</p>}
       <ul className="mt-4 border-t border-line">
         {list.map((entry) => (
-          <li key={entry.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-x-4 border-b border-line sm:gap-x-6">
+          <li key={entry.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-x-4 border-b border-line sm:grid-cols-[4rem_1fr_auto_auto] sm:gap-x-6">
             <Poster src={entry.poster} title="" sizes="64px" className="h-24 w-16" />
             <div className="min-w-0 py-3">
               <Link href={`/${lang}/series/${entry.id}`} className="board text-2xl uppercase hover:underline">{entry.title}</Link>
@@ -96,8 +100,13 @@ export function SeriesRows({ entries, lang }: { entries: Following[]; lang: Lang
               {entry.news && !entry.done && <NewStamp lang={lang} className="mt-1.5 inline-block" />}
               {entry.hidden && <button type="button" onClick={() => unfollow(entry.id)} className="py-2 font-semibold underline">{dict.list.unhide}</button>}
             </div>
+            {hasStarted(entry) && (
+              <div className="max-sm:col-span-3 max-sm:row-start-2 max-sm:pt-1 max-sm:pb-4">
+                <SeriesTaste id={entry.id} title={entry.title} lang={lang} />
+              </div>
+            )}
             {!entry.hidden && (
-              <button type="button" onClick={() => unfollow(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="grid size-11 place-items-center hover:bg-ink hover:text-ground">
+              <button type="button" onClick={() => unfollow(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="col-start-3 row-start-1 grid size-11 sm:col-start-4 place-items-center hover:bg-ink hover:text-ground">
                 <X className="size-5" aria-hidden />
               </button>
             )}

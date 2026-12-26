@@ -6,7 +6,7 @@ import type { Mood, SeriesQuery } from "./query";
 import { asFilm, collect, day, LANGUAGE, REGION, readOffers, readTrailer, tmdb, toCard, toNamed, type Film, type Named, type Pick, type RawExtras, type RawSeries } from "./tmdb";
 
 // Genre serial di TMDB berbeda dari genre film: tidak ada horor atau thriller.
-const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
+export const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
   santai: { with: "35|10751|16", without: "80,9648,10762" },
   seru: { with: "10759" },
   tegang: { with: "9648|80", without: "35,10751" },
@@ -128,7 +128,10 @@ export async function getSeries(lang: Lang, id: number): Promise<Series | null> 
   };
 }
 
-async function discoverSeries({ mood, on }: { mood?: Mood; on: string[] }, page: number) {
+export const MIN_VOTES = 200;
+export const MIN_RATING = 7;
+
+export async function discoverSeries({ mood, on }: { mood?: Mood; on: string[] }, page: number, onlyGenres: number[] = []) {
   "use cache";
   cacheLife("hours");
 
@@ -139,31 +142,33 @@ async function discoverSeries({ mood, on }: { mood?: Mood; on: string[] }, page:
     watch_region: REGION,
     with_watch_monetization_types: "flatrate|free|ads",
     with_watch_providers: on.join("|") || undefined,
-    with_genres: genres?.with,
+    with_genres: onlyGenres.join(",") || genres?.with,
     without_genres: genres?.without,
     // Dokumenter, miniseri, dan serial berskenario; tanpa berita, gelar wicara, dan acara realitas.
     with_type: "0|2|4",
-    "vote_count.gte": 200,
-    "vote_average.gte": 7,
+    "vote_count.gte": MIN_VOTES,
+    "vote_average.gte": MIN_RATING,
     // Urutan "popularity" dipenuhi serial kriminal ratusan episode; jumlah suara lebih dekat ke serial yang dikenal.
     sort_by: "vote_count.desc",
     page,
   });
-  return { ids: (raw?.results ?? []).map((item) => item.id), total: raw?.total_results ?? 0 };
+  const series = (raw?.results ?? []).map(({ id, genre_ids }) => ({ id, genres: genre_ids ?? [] }));
+  return { series, ids: series.map((item) => item.id), total: raw?.total_results ?? 0 };
 }
 
-/** Serial yang minimal satu episode pertamanya muat. Durasi TMDB per serial sering kosong, jadi dihitung dari episodenya. */
-export function getTonightSeries(lang: Lang, { set, time, ...filters }: SeriesQuery, skip: Set<number>) {
-  return collect(set, skip, (page) => discoverSeries(filters, page), async (id): Promise<Pick | null> => {
-    const series = await getSeries(lang, id);
-    if (!series) return null;
-    const { first, seasons, title, year, poster, backdrop, rating, overview, genres, services } = series;
-    const minutes = first.episodes.map((e) => e.minutes);
-    // Musim pertama yang pendek bisa habis dalam satu malam.
-    if (seasons[1] && sum(minutes) < LONGEST) minutes.push(...((await getSeason(id, seasons[1]))?.episodes ?? []).map((e) => e.minutes));
-    const { count, total } = fit(minutes, Number(time));
-    if (count === 0) return null;
-    const plan = { count, seasons: seasons.length, season: first.number, from: first.episodes[0].n, each: Math.round(total / count), ahead: minutes.slice(0, AHEAD) };
-    return { id, title, year, poster, backdrop, rating, overview, genres, services, runtime: total, plan };
-  });
+/** Rencana dari episode pertama, atau null bila tidak ada yang muat. Durasi TMDB per serial sering kosong, jadi dihitung dari episodenya. */
+export async function planSeries(lang: Lang, id: number, time: SeriesQuery["time"]): Promise<Pick | null> {
+  const series = await getSeries(lang, id);
+  if (!series) return null;
+  const { first, seasons, title, year, poster, backdrop, rating, overview, genres, services } = series;
+  const minutes = first.episodes.map((e) => e.minutes);
+  // Musim pertama yang pendek bisa habis dalam satu malam.
+  if (seasons[1] && sum(minutes) < LONGEST) minutes.push(...((await getSeason(id, seasons[1]))?.episodes ?? []).map((e) => e.minutes));
+  const { count, total } = fit(minutes, Number(time));
+  if (count === 0) return null;
+  const plan = { count, seasons: seasons.length, season: first.number, from: first.episodes[0].n, each: Math.round(total / count), ahead: minutes.slice(0, AHEAD) };
+  return { id, title, year, poster, backdrop, rating, overview, genres, services, runtime: total, plan };
 }
+
+export const getTonightSeries = (lang: Lang, { set, time, ...filters }: SeriesQuery, skip: Set<number>) =>
+  collect(set, skip, (page) => discoverSeries(filters, page), (id) => planSeries(lang, id, time));

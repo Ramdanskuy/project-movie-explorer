@@ -7,7 +7,7 @@ import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlis
 import { useFollowing } from "@/lib/my-series";
 import { useSync } from "@/lib/sync";
 import { EndTime } from "./clock";
-import { TasteButtons } from "./list-buttons";
+import { FilmTaste } from "./list-buttons";
 import { Message } from "./message";
 import { primary } from "@/lib/styles";
 import { SeriesRows } from "./my-series";
@@ -37,7 +37,7 @@ function Rows({ title, note, entries, lang }: { title: string; note?: string; en
             </div>
             {entry.seen && (
               <div className="max-sm:col-span-3 max-sm:row-start-2 max-sm:pt-1 max-sm:pb-4">
-                <TasteButtons id={entry.id} title={entry.title} lang={lang} />
+                <FilmTaste id={entry.id} title={entry.title} lang={lang} />
               </div>
             )}
             {!entry.hidden && <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="col-start-3 row-start-1 grid size-11 sm:col-start-4 place-items-center hover:bg-ink hover:text-ground">

@@ -57,7 +57,7 @@ Sudut tegas, garis 2px, tanpa bayangan, gradasi, atau kaca. Pilihan aktif diblok
 - **Papan jam** (`TimeBoard`): kotak putih, angka besar. Jam selesai ikut berubah saat jam mulai digeser, di papan maupun di daftar.
 - **Cap** (`SeenStamp`): film yang sudah ditonton diberi cap kuning di daftar dan halaman detail. Halaman Malam ini tidak menyarankannya lagi.
 - **Tidak tertarik:** film langsung berganti, dan "Urungkan" tampil 10 detik di bawah layar (di atas layar pada HP, supaya tidak menutupi tombol). Di layar kecil tombolnya hanya ikon jempol ke bawah.
-- **Penilaian** (`TasteButtons`): tiga tombol teks, tampil hanya setelah film ditandai sudah ditonton. Di Malam ini hasilnya satu kalimat di baliho, "Karena kamu suka …", di tempat yang sama dengan alasan asisten.
+- **Penilaian** (`TasteButtons`): tiga tombol teks, tampil hanya setelah film ditandai sudah ditonton, atau setelah satu episode serial ditonton. Di Malam ini dan Serial hasilnya satu kalimat di baliho, "Karena kamu suka …", di tempat yang sama dengan alasan asisten.
 - **Pilihan** (`Chip`): berupa tautan, jadi setiap gabungan punya URL.
 - **Asisten** (`AskForm`): satu kolom teks di panel di bawah baliho. Hasilnya memakai baliho yang sama, ditambah satu kalimat alasan. Baris "Dibaca sebagai" menunjukkan saringan yang dipakai supaya salah paham mudah terlihat.
 - **Serial** (`SeriesPlan`): baliho menyebut jumlah episode dulu, lalu jam selesainya. Episode untuk malam ini diblok warna cat di daftar episode. Di halaman Serial, yang sedang diikuti (`ContinueSeries`) tampil di atas baliho karena itu pilihan tercepat. Episode baru ditandai cap kuning yang sama dengan "Sudah ditonton", ditambah kotak kecil di menu Serial sampai kabarnya dilihat.

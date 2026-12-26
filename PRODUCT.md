@@ -35,7 +35,8 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Setiap film, pencarian, dan filter punya URL sendiri.
 - Tampilan dua bahasa, Indonesia dan Inggris. Sinopsis Indonesia yang kosong memakai versi Inggris.
 - Watchlist disimpan di perangkat, tanpa akun. Pengguna bisa menyamakannya antarperangkat dengan kode sekali pakai; perubahan terakhir pada tiap judul yang berlaku, dan salinan di server terhapus bila semua perangkat diputuskan atau setelah 180 hari tidak dibuka.
-- Selera hanya dibaca dari penilaian Suka dan Kurang suka, bukan dari "Tidak tertarik", karena film bisa dilewati dengan alasan lain. Yang dipakai delapan penilaian terbaru dari tiap jenis. Paling banyak setengah pilihan dicarikan khusus; sisanya tetap film populer, supaya pilihannya tidak itu-itu saja.
+- Selera hanya dibaca dari penilaian Suka dan Kurang suka, bukan dari "Tidak tertarik", karena film bisa dilewati dengan alasan lain. Yang dipakai delapan penilaian terbaru dari tiap jenis. Paling banyak setengah pilihan dicarikan khusus; sisanya tetap judul populer, supaya pilihannya tidak itu-itu saja. Selera film dan serial dibaca terpisah.
+- Asisten AI menerima judul film yang dinilai, tetapi hanya untuk memilih di antara film yang sudah cocok dengan permintaan. Permintaannya selalu yang utama, dan halaman asisten memberi tahu bahwa judul itu dikirim ke Google.
 - Asisten AI memakai jatah gratis Gemini (dipilih pengguna), jadi hanya untuk orang dewasa yang diberi kode, bukan untuk umum.
 - Serial: yang dijawab adalah "cukup berapa episode malam ini". Setengah episode tidak dihitung, dan hitungannya memakai durasi tiap episode karena durasi rata-rata di TMDB sering kosong.
 - Kabar episode baru hanya untuk serial yang sudah habis ditonton, dan hanya di dalam aplikasi: tidak ada notifikasi. Serial yang terakhir ditonton tetap paling depan di Lanjutkan, disusul yang punya episode baru.

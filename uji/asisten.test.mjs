@@ -30,6 +30,19 @@ test("permintaan menjadi tiga film yang memenuhi syarat", async () => {
   assert.ok(sutradara.every((p) => [...karya.crew, ...karya.cast].some((k) => k.id === p.id)));
 });
 
+test("judul kesukaan hanya ikut saat memilih, bukan saat membaca permintaan", async () => {
+  const kiriman = async (teks, cookie) => {
+    assert.equal(pilihan(await tanya(teks, { cookie: `${akses}; ${cookie}` })).length, 3);
+    const [permintaan, ...memilih] = panggilan().filter((p) => p.teks.includes(teks)).map((p) => p.teks);
+    assert.equal(permintaan, teks);
+    return JSON.parse(memilih[0]);
+  };
+  const ada = await kiriman("film keluarga kesukaan", "suka=2.5; kurang=7; suka-serial=1");
+  assert.deepEqual([ada.liked, ada.disliked], [["Film Uji 2", "Film Uji 5"], ["Film Uji 7"]]);
+  const ngawur = await kiriman("film keluarga biasa", "suka=<x>.-1.999999999");
+  assert.deepEqual([ngawur.liked, ngawur.disliked], [[], []]);
+});
+
 test("saran lain tidak mengulang", async () => {
   const awal = idPilihan(await tanya("film keluarga"));
   const lain = idPilihan(await tanya("film keluarga", { tambahan: `&not=${awal.join(".")}` }));
