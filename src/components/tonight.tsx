@@ -37,13 +37,15 @@ function Headline({ film, lang, active }: { film: Pick; lang: Lang; active: bool
 
 const square = "grid size-12 place-items-center";
 
-export function Tonight({ kind = "film", picks, lang, controls, more, together }: {
+export function Tonight({ kind = "film", picks, lang, controls, more, together, filter }: {
   kind?: Kind;
   picks: Pick[];
   lang: Lang;
   controls: React.ReactNode;
   more: { href: string; label: string } | null;
   together: boolean;
+  /** Pilihan waktu, suasana, dan layanan, supaya film tambahan di ruang nonton bareng ikut mematuhinya. */
+  filter?: string;
 }) {
   const dict = t(lang);
   const isSeries = kind === "series";
@@ -191,7 +193,7 @@ export function Tonight({ kind = "film", picks, lang, controls, more, together }
       <section aria-labelledby="lain" className="px-4 pt-14 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <h2 id="lain" className="board text-4xl uppercase">{words.list}</h2>
-          {together && several && <TogetherButton ids={visible.map((i) => picks[i].id)} lang={lang} />}
+          {together && several && <TogetherButton ids={visible.map((i) => picks[i].id)} lang={lang} filter={filter} />}
         </div>
         <ol className="mt-5 border-t border-line">
           {picks.map((item, i) => !hidden.has(item.id) && (

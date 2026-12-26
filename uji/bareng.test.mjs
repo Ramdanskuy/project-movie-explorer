@@ -1,34 +1,7 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
-import { buka, ip, kirim, tanpaRedis, URL_UJI } from "./bantu.mjs";
+import { buatRuang, buka, ip, tanpaRedis, teman } from "./bantu.mjs";
 import { RUANG_RUSAK } from "./data.mjs";
-
-/** Satu teman dengan cookie sendiri. */
-function teman() {
-  let cookie = "";
-  return {
-    lihat: (kode) => kirim(`/api/together/${kode}`, undefined, { method: "GET", cookie }),
-    buka: (alamat) => buka(alamat, { cookie }),
-    cookie: () => cookie,
-    async pilih(kode, ids) {
-      const jawaban = await kirim(`/api/together/${kode}`, typeof ids === "string" ? ids : { ids }, { cookie });
-      cookie = jawaban.headers.getSetCookie()[0]?.split(";")[0] ?? cookie;
-      return jawaban;
-    },
-  };
-}
-
-/** Menekan tombol "ajak" seperti browser tanpa JavaScript. */
-async function buatRuang(alamatIp = ip()) {
-  const form = (await buka("/id")).html.match(/<form[\s\S]*?<\/form>/g).find((f) => f.includes('name="ids"'));
-  const isi = new FormData();
-  for (const [masukan] of form.matchAll(/<input[^>]*>/g)) {
-    const ambil = (nama) => masukan.match(new RegExp(`${nama}="([^"]*)"`))?.[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-    if (ambil("name")) isi.append(ambil("name"), ambil("value") ?? "");
-  }
-  const res = await fetch(`${URL_UJI}/id`, { method: "POST", body: isi, redirect: "manual", headers: { origin: URL_UJI, "x-forwarded-for": alamatIp } });
-  return { kode: res.headers.get("location")?.split("/").pop(), ids: isi.get("ids").split(".").map(Number) };
-}
 
 describe("nonton bareng", { skip: tanpaRedis }, () => {
   let kode, ids;
@@ -46,9 +19,9 @@ describe("nonton bareng", { skip: tanpaRedis }, () => {
     const [a, b, c] = [teman(), teman(), teman()];
     await a.pilih(kode, [ids[0], ids[1]]);
     await Promise.all([b.pilih(kode, [ids[1]]), c.pilih(kode, [ids[1], ids[2]])]);
-    assert.deepEqual((await a.lihat(kode)).isi, { others: { [ids[1]]: 2, [ids[2]]: 1 }, voters: 2 });
+    assert.deepEqual((await a.lihat(kode)).isi, { others: { [ids[1]]: 2, [ids[2]]: 1 }, voters: 2, tastes: 0, extra: [] });
     await a.pilih(kode, [ids[2]]);
-    assert.deepEqual((await b.lihat(kode)).isi, { others: { [ids[1]]: 1, [ids[2]]: 2 }, voters: 2 });
+    assert.deepEqual((await b.lihat(kode)).isi, { others: { [ids[1]]: 1, [ids[2]]: 2 }, voters: 2, tastes: 0, extra: [] });
     await a.pilih(kode, [999_999_999, ids[0], ids[0]]);
     assert.deepEqual((await b.lihat(kode)).isi.others, { [ids[0]]: 1, [ids[1]]: 1, [ids[2]]: 1 });
     const { html } = await b.buka(`/id/together/${kode}`);

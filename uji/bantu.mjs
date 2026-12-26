@@ -35,3 +35,32 @@ export function isiBagian({ html }, nama) {
 }
 /** ID kartu yang tampil, sesuai urutannya. */
 export const kartu = (teks, jenis = "film") => [...bersih(teks).matchAll(new RegExp(`href="/(?:id|en)/${jenis}/(\\d+)"`, "g"))].map((m) => Number(m[1]));
+
+/** Satu teman dengan cookie sendiri. */
+export function teman(selera = "") {
+  let cookie = "";
+  const semua = () => [selera, cookie].filter(Boolean).join("; ");
+  return {
+    lihat: (kode) => kirim(`/api/together/${kode}`, undefined, { method: "GET", cookie: semua() }),
+    buka: (alamat) => buka(alamat, { cookie: semua() }),
+    cookie: () => cookie,
+    ikut(kode, bahasa = "id") { return this.pilih(kode, JSON.stringify({ taste: bahasa })); },
+    async pilih(kode, ids) {
+      const jawaban = await kirim(`/api/together/${kode}`, typeof ids === "string" ? ids : { ids }, { cookie: semua() });
+      cookie = jawaban.headers.getSetCookie()[0]?.split(";")[0] ?? cookie;
+      return jawaban;
+    },
+  };
+}
+
+/** Menekan tombol "ajak" seperti browser tanpa JavaScript. */
+export async function buatRuang(alamatIp = ip(), alamat = "/id") {
+  const form = (await buka(alamat)).html.match(/<form[\s\S]*?<\/form>/g).find((f) => f.includes('name="ids"'));
+  const isi = new FormData();
+  for (const [masukan] of form.matchAll(/<input[^>]*>/g)) {
+    const ambil = (nama) => masukan.match(new RegExp(`${nama}="([^"]*)"`))?.[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    if (ambil("name")) isi.append(ambil("name"), ambil("value") ?? "");
+  }
+  const res = await fetch(`${URL_UJI}/id`, { method: "POST", body: isi, redirect: "manual", headers: { origin: URL_UJI, "x-forwarded-for": alamatIp } });
+  return { kode: res.headers.get("location")?.split("/").pop(), ids: isi.get("ids").split(".").map(Number) };
+}

@@ -47,6 +47,10 @@ export function parseTonight(params: SearchParams, remembered: string[]): Tonigh
   };
 }
 
+/** Bentuk singkat untuk disimpan di ruang nonton bareng. Dibaca lagi dengan `readFilter`. */
+export const writeFilter = ({ time, mood, on }: TonightQuery) => new URLSearchParams({ ...(time && { time }), ...(mood && { mood }), on: on.join(",") }).toString();
+export const readFilter = (text: string) => parseTonight(Object.fromEntries(new URLSearchParams(text)), []);
+
 export const parseSeriesTime = (value: string | undefined): SeriesTime => pick(SERIES_TIMES, value) ?? "120";
 
 /** Jumlah episode selalu bergantung pada waktu, jadi waktunya tidak bisa "bebas". */

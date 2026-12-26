@@ -12,7 +12,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
 - **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut. Serial yang sudah habis ditonton muncul lagi di Lanjutkan begitu ada episode baru.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
-- **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Tanpa akun.
+- **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Selera semua yang ikut bisa digabungkan untuk mencari film yang cocok bagi semuanya. Tanpa akun.
 - **Sinkron HP dan laptop (opsional):** watchlist dan posisi episode sama di semua perangkat. Tanpa akun: buat kode di halaman Watchlist, lalu masukkan di perangkat lain.
 - **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
 - Bahasa Indonesia dan Inggris, tema terang dan gelap.
@@ -39,7 +39,7 @@ Tanpa kedua nilai itu, fiturnya tidak tampil. Jangan membuka fitur ini untuk umu
 
 ### Nonton bareng
 
-Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapus sendiri setelah 24 jam. Yang tersimpan hanya ID film dan ID acak per peramban, tanpa nama.
+Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapus sendiri setelah 24 jam. Yang tersimpan hanya ID film dan ID acak per peramban, tanpa nama. Bila seseorang mengikutkan seleranya, ID film yang ia nilai, tonton, dan lewati ikut tersimpan di ruang itu.
 
 1. Di Vercel, pasang integrasi Upstash for Redis dengan paket gratis, lalu hubungkan ke proyek ini. `KV_REST_API_URL` dan `KV_REST_API_TOKEN` terisi otomatis.
 2. Untuk mencobanya di laptop, salin kedua nilai itu ke `.env.local`.
@@ -69,7 +69,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/lib/my-series.ts` | Serial yang diikuti dan episode berikutnya, tersimpan di perangkat |
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
 | `src/lib/access.ts` | Kode akses untuk asisten |
-| `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, dan mencatat suara di Redis |
+| `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, serta mencatat suara dan selera di Redis |
 | `src/lib/redis.ts` | Akses ke Redis, dipakai nonton bareng dan sinkron |
 | `src/lib/store.ts` | Daftar di perangkat, lengkap dengan waktu ubah dan penggabungannya |
 | `src/lib/sync.ts` | Sinkron di browser: kapan mengirim dan menerima perubahan |

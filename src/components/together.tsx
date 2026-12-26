@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Check, Share2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowDown, ArrowRight, Check, Share2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import type { Votes } from "@/lib/room";
 import { field, primary, secondary } from "@/lib/styles";
 import type { Pick } from "@/lib/tmdb";
+import { syncSkipped, useWatchlist } from "@/lib/watchlist";
 import { Backdrop } from "./backdrop";
 import { TimeBoard } from "./clock";
 import { SaveButton } from "./list-buttons";
@@ -52,21 +54,88 @@ function ShareButton({ lang }: { lang: Lang }) {
   );
 }
 
-export function Together({ films, lang, code, initial, initialMine }: {
+type Reply = Votes & { extra: number[] };
+
+/** Tombol untuk mengikutkan selera, lalu keterangan hasilnya. */
+function Match({ code, lang, marked, shared, tastes, found, onShared }: {
+  code: string;
+  lang: Lang;
+  marked: boolean;
+  shared: boolean;
+  tastes: number;
+  found: boolean;
+  onShared: (reply: Reply) => void;
+}) {
+  const words = t(lang).together;
+  const rated = useWatchlist().some((film) => film.seen && (film.taste === "suka" || film.taste === "kurang"));
+  const [state, setState] = useState<"idle" | "sending" | "matchFailed" | "matchFull">("idle");
+
+  async function share() {
+    setState("sending");
+    // Server membaca selera dari cookie, yang bisa sudah dihapus browser walaupun daftarnya masih ada.
+    syncSkipped();
+    try {
+      const res = await fetch(`/api/together/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taste: lang }) });
+      if (!res.ok) return setState(res.status === 409 ? "matchFull" : "matchFailed");
+      onShared(await res.json());
+      setState("idle");
+    } catch {
+      setState("matchFailed");
+    }
+  }
+
+  const result = tastes < 2 ? words.matchWaiting : `${words.matchDone(tastes)}${found ? "" : ` ${words.matchNothing}`}`;
+  return (
+    <div className="mt-6 border-t border-line pt-6">
+      {!shared && (
+        <button type="button" onClick={share} disabled={state === "sending" || !(rated || marked)} className={`${secondary} not-disabled:hover:bg-ink not-disabled:hover:text-ground disabled:opacity-60`}>
+          <Sparkles className="size-5" aria-hidden />
+          <span className={state === "sending" ? "wait" : undefined}>{words.match}</span>
+        </button>
+      )}
+      <p role="status" className={shared ? "font-semibold" : "mt-3 font-semibold empty:hidden"}>
+        {shared ? result : state === "matchFailed" || state === "matchFull" ? words[state] : tastes > 0 ? words.matchOthers(tastes) : null}
+      </p>
+      {!shared && <p className="mt-2 max-w-[60ch] text-sm text-muted">{rated ? words.matchRated : marked ? words.matchMarked : words.matchFirst}</p>}
+    </div>
+  );
+}
+
+export function Together({ films: offered, extra, lang, code, initial, initialMine, canMatch, initialShared }: {
   films: Pick[];
+  /** Film yang ditambahkan karena cocok dengan selera semua yang ikut. */
+  extra: Pick[];
   lang: Lang;
   code: string;
-  initial: Votes;
+  initial: Reply;
   initialMine: number[];
+  canMatch: boolean;
+  initialShared: boolean;
 }) {
   const dict = t(lang);
   const words = dict.together;
+  const router = useRouter();
+  // Film tambahan ditaruh di belakang supaya warna film lain tidak ikut bergeser.
+  const films = [...offered, ...extra];
   const [others, setOthers] = useState(initial);
-  const [mine, setMine] = useState(initialMine);
+  const [marks, setMine] = useState(initialMine);
+  const [shared, setShared] = useState(initialShared);
+  // Film tambahan bisa diganti saat selera orang lain masuk.
+  const mine = marks.filter((id) => films.some((film) => film.id === id));
   const [problem, setProblem] = useState<"unsent" | "full" | "closed" | null>(null);
   // Pilihan yang belum sampai ke server. Hanya satu kiriman berjalan sekaligus, dan yang terakhir selalu menang.
   const unsent = useRef<number[] | null>(null);
   const busy = useRef(false);
+  const shown = useRef(initial.extra.join());
+
+  const receive = useCallback((reply: Reply) => {
+    setOthers(reply);
+    // Judul dan gambarnya disusun di server, jadi halaman dimuat ulang hanya saat daftarnya berubah.
+    if (reply.extra.join() !== shown.current) {
+      shown.current = reply.extra.join();
+      router.refresh();
+    }
+  }, [router]);
 
   const sync = useCallback(async () => {
     if (busy.current) return;
@@ -82,7 +151,7 @@ export function Together({ films, lang, code, initial, initialMine }: {
           return setProblem("full");
         }
         if (!res.ok) throw new Error(String(res.status));
-        setOthers(await res.json());
+        receive(await res.json());
         if (ids) {
           if (unsent.current === ids) unsent.current = null;
           setProblem(null);
@@ -94,7 +163,7 @@ export function Together({ films, lang, code, initial, initialMine }: {
     } finally {
       busy.current = false;
     }
-  }, [code]);
+  }, [code, receive]);
 
   const closed = problem === "closed";
   useEffect(() => {
@@ -128,6 +197,7 @@ export function Together({ films, lang, code, initial, initialMine }: {
   const voters = others.voters + (mine.length > 0 ? 1 : 0);
   const most = Math.max(...films.map((film) => count(film.id)));
   const top = most > 0 ? films.filter((film) => count(film.id) === most) : [];
+  const groups = extra.length > 0 ? [{ id: "cocok", title: words.matched, list: extra }, { id: "semua", title: words.rest, list: offered }] : [{ id: "semua", title: null, list: offered }];
   const leader = top.length > 0 ? top.reduce((best, film) => ((film.rating ?? 0) > (best.rating ?? 0) ? film : best)) : null;
 
   return (
@@ -143,37 +213,45 @@ export function Together({ films, lang, code, initial, initialMine }: {
         </div>
         <p role="status" className="mt-3 text-sm text-muted">{problem ? <strong className="text-base text-ink">{words[problem]}</strong> : words.note}</p>
 
-        <ul className="mt-6 border-t border-line">
-          {films.map((film, i) => {
-            const chosen = mine.includes(film.id);
-            const votes = count(film.id);
-            return (
-              <li key={film.id} className="border-b border-line">
-                <button
-                  type="button"
-                  aria-pressed={chosen}
-                  onClick={() => toggle(film.id)}
-                  className={`${field(i)} grid w-full scroll-mb-24 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 text-left hover:bg-panel aria-pressed:bg-field aria-pressed:text-on-field`}
-                >
-                  <span className="relative self-stretch">
-                    <Poster src={film.poster} title="" sizes="64px" className="h-full min-h-24 w-16" />
-                    {leader?.id === film.id && <span className="board absolute inset-x-0 bottom-0 bg-[#ffc814] py-1 text-center text-xs text-[#10142b] uppercase">{words.leading}</span>}
-                  </span>
-                  <span className="min-w-0 py-3">
-                    <span className="board block text-2xl uppercase wrap-break-word">{film.title}</span>
-                    <span className={`mt-1 block ${chosen ? "" : "text-muted"}`}>
-                      {[film.year, film.runtime && `${film.runtime} ${dict.film.minutes}`, film.genres[0], film.services[0]].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-3 pr-3 sm:pr-4">
-                    <span className="board text-3xl tabular-nums" aria-label={`${votes} ${votes === 1 ? words.vote : words.votes}`}>{votes}</span>
-                    <span aria-hidden className="grid size-8 place-items-center border-2 border-current">{chosen && <Check className="size-5" strokeWidth={3} />}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {canMatch && <Match code={code} lang={lang} marked={mine.length > 0} shared={shared} tastes={others.tastes} found={others.extra.length > 0} onShared={(reply) => { setShared(true); receive(reply); }} />}
+
+        {groups.map(({ id, title, list }) => (
+          <div key={id} className={title ? "mt-8" : "mt-6"}>
+            {title && <h2 className="board mb-4 text-3xl uppercase">{title}</h2>}
+            <ul className="border-t border-line">
+              {list.map((film) => {
+                const chosen = mine.includes(film.id);
+                const votes = count(film.id);
+                return (
+                  <li key={film.id} className="border-b border-line">
+                    <button
+                      type="button"
+                      aria-pressed={chosen}
+                      onClick={() => toggle(film.id)}
+                      className={`${field(films.indexOf(film))} grid w-full scroll-mb-24 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-4 text-left hover:bg-panel aria-pressed:bg-field aria-pressed:text-on-field`}
+                    >
+                      <span className="relative self-stretch">
+                        <Poster src={film.poster} title="" sizes="64px" className="h-full min-h-24 w-16" />
+                        {leader?.id === film.id && <span className="board absolute inset-x-0 bottom-0 bg-[#ffc814] py-1 text-center text-xs text-[#10142b] uppercase">{words.leading}</span>}
+                      </span>
+                      <span className="min-w-0 py-3">
+                        <span className="board block text-2xl uppercase wrap-break-word">{film.title}</span>
+                        <span className={`mt-1 block ${chosen ? "" : "text-muted"}`}>
+                          {[film.year, film.runtime && `${film.runtime} ${dict.film.minutes}`, film.genres[0], film.services[0]].filter(Boolean).join(" · ")}
+                        </span>
+                        {film.reason && <span className="mt-1 block">{film.reason}</span>}
+                      </span>
+                      <span className="flex items-center gap-3 pr-3 sm:pr-4">
+                        <span className="board text-3xl tabular-nums" aria-label={`${votes} ${votes === 1 ? words.vote : words.votes}`}>{votes}</span>
+                        <span aria-hidden className="grid size-8 place-items-center border-2 border-current">{chosen && <Check className="size-5" strokeWidth={3} />}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
 
         {/* Di HP hasilnya ada di bawah daftar. Bilah ini menempel di tepi bawah layar selama daftarnya terlihat. */}
         {leader && (

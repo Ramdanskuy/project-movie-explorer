@@ -8,9 +8,9 @@ import { Message } from "@/components/message";
 import { Together } from "@/components/together";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { readRoom, togetherReady, VOTER_COOKIE } from "@/lib/room";
+import { readRoom, togetherReady, VOTER_COOKIE, type Room } from "@/lib/room";
 import { primary } from "@/lib/styles";
-import { getPicks } from "@/lib/tmdb";
+import { getPicks, type Pick } from "@/lib/tmdb";
 
 type Params = PageProps<"/[lang]/together/[code]">["params"];
 
@@ -36,7 +36,18 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/together/[
   };
 }
 
-async function Room({ lang, params }: { lang: Lang; params: Params }) {
+/** Film tambahan, dengan judul kesukaan peserta sebagai alasannya. */
+async function getExtra(lang: Lang, room: Room): Promise<Pick[]> {
+  const dict = t(lang).together;
+  const [films, sources] = await Promise.all([room.extra.map(({ id }) => id), room.extra.flatMap(({ because }) => because)].map((ids) => getPicks(lang, ids)));
+  return films.map((film) => {
+    const because = room.extra.find(({ id }) => id === film.id)?.because ?? [];
+    const titles = because.flatMap((id) => sources.find((source) => source.id === id)?.title ?? []);
+    return titles.length > 0 ? { ...film, reason: dict.because(titles.join(` ${dict.and} `)) } : film;
+  });
+}
+
+async function Content({ lang, params }: { lang: Lang; params: Params }) {
   const { code } = await params;
   const loaded = await load(lang, code);
   const dict = t(lang);
@@ -47,7 +58,18 @@ async function Room({ lang, params }: { lang: Lang; params: Params }) {
       </Message>
     );
   const { films, room } = loaded;
-  return <Together films={films} lang={lang} code={code} initial={{ others: room.others, voters: room.voters }} initialMine={room.mine} />;
+  return (
+    <Together
+      films={films}
+      extra={await getExtra(lang, room)}
+      lang={lang}
+      code={code}
+      initial={{ others: room.others, voters: room.voters, tastes: room.tastes, extra: room.extra.map(({ id }) => id) }}
+      initialMine={room.mine}
+      canMatch={room.canMatch}
+      initialShared={room.shared}
+    />
+  );
 }
 
 export default async function Page({ params }: PageProps<"/[lang]/together/[code]">) {
@@ -55,7 +77,7 @@ export default async function Page({ params }: PageProps<"/[lang]/together/[code
   if (!togetherReady()) notFound();
   return (
     <Suspense fallback={<div role="status" aria-label={t(lang).loading} className="min-h-[calc(100dvh-13rem)]" />}>
-      <Room lang={lang} params={params} />
+      <Content lang={lang} params={params} />
     </Suspense>
   );
 }

@@ -6,13 +6,14 @@ import { t, type Lang } from "@/lib/i18n";
 import { secondary } from "@/lib/styles";
 import { createTogether } from "@/lib/together-action";
 
-export function TogetherButton({ ids, lang }: { ids: number[]; lang: Lang }) {
+export function TogetherButton({ ids, lang, filter }: { ids: number[]; lang: Lang; filter?: string }) {
   const dict = t(lang).together;
   const [state, action, pending] = useActionState(createTogether, null);
   return (
     <form action={action}>
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="ids" value={ids.join(".")} />
+      {filter !== undefined && <input type="hidden" name="filter" value={filter} />}
       <button type="submit" disabled={pending} className={`${secondary} hover:bg-ink hover:text-ground`}>
         <Users className="size-5" aria-hidden />
         <span className={pending ? "wait" : undefined}>{dict.invite}</span>

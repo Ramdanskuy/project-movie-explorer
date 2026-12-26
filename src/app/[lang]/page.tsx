@@ -9,7 +9,7 @@ import { ACCESS_COOKIE, isAllowed } from "@/lib/access";
 import { parseIds, SKIP_COOKIE, SERVICES_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { parseTonight, tonightHref } from "@/lib/query";
+import { parseTonight, tonightHref, writeFilter } from "@/lib/query";
 import { togetherReady } from "@/lib/room";
 import { primary, secondary } from "@/lib/styles";
 import { getTonightFor, readRated } from "@/lib/taste";
@@ -51,6 +51,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
       controls={controls}
       more={next}
       together={togetherReady()}
+      filter={writeFilter(query)}
     />
   );
 }
