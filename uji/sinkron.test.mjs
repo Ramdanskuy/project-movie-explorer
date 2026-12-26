@@ -92,6 +92,13 @@ describe("sinkron", { skip: tanpaRedis }, () => {
     assert.equal((await a.minta("/api/sync/join", JSON.stringify({ code: "aaaabbbb" }), { "content-type": "text/plain" })).status, 400);
   });
 
+  test("penilaian ikut tersinkron, yang ngawur dibuang", async () => {
+    const [a, b] = await sepasang();
+    await a.sinkron(0, [catat(film(1, { seen: true, taste: "suka" }), kini), catat(film(2, { seen: true, taste: "<b>" }), kini), catat(film(3, { taste: "suka" }), kini)]);
+    const { f } = (await b.sinkron()).isi;
+    assert.deepEqual([1, 2, 3].map((id) => cari(f, id).data.taste), ["suka", undefined, undefined]);
+  });
+
   test("grup terpisah, dan data terhapus setelah semua perangkat putus", async () => {
     const [[a, b], lain] = [await sepasang(), perangkat()];
     await a.sinkron(0, [catat(film(1), kini)]);

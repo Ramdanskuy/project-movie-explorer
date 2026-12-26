@@ -79,6 +79,11 @@ export function createStore<T extends Stamped>(key: string, rank: (entry: T) => 
     if (isLinked()) writeGone({ ...readGone(), [id]: stamp(id) });
     write(read().filter((e) => e.id !== id));
   }
+  /** Keputusan pengguna yang tidak memindahkan catatannya ke atas daftar. */
+  function change(id: number, part: Partial<T>) {
+    const at = stamp(id);
+    write(read().map((e) => (e.id === id ? { ...e, ...part, at } : e)));
+  }
   /** Perubahan turunan, bukan keputusan pengguna: kalah dari perubahan apa pun yang dibuat sesudah catatan itu. */
   function patch(id: number, change: Partial<T>) {
     write(read().map((e) => (e.id === id ? { ...e, ...change, at: (e.at ?? 0) + 1 } : e)));
@@ -127,5 +132,5 @@ export function createStore<T extends Stamped>(key: string, rank: (entry: T) => 
   /** null saat dirender di server, karena isinya hanya ada di perangkat pengguna. */
   const useEntries = () => useSyncExternalStore<T[] | null>(subscribe, read, () => null);
   const clearGone = () => writeGone({});
-  return { read, find, put, remove, patch, items, merge, settle, clearGone, subscribe, useEntries };
+  return { read, find, put, remove, change, patch, items, merge, settle, clearGone, subscribe, useEntries };
 }

@@ -7,21 +7,23 @@ import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlis
 import { useFollowing } from "@/lib/my-series";
 import { useSync } from "@/lib/sync";
 import { EndTime } from "./clock";
+import { TasteButtons } from "./list-buttons";
 import { Message } from "./message";
 import { primary } from "@/lib/styles";
 import { SeriesRows } from "./my-series";
 import { SyncPanel } from "./sync-panel";
 import { Poster } from "./poster";
 
-function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang: Lang }) {
+function Rows({ title, note, entries, lang }: { title: string; note?: string; entries: Entry[]; lang: Lang }) {
   const dict = t(lang);
   if (entries.length === 0) return null;
   return (
     <section className="mt-12">
       <h2 className="board text-3xl uppercase">{title}</h2>
+      {note && <p className="mt-2 max-w-[65ch] text-muted">{note}</p>}
       <ul className="mt-4 border-t border-line">
         {entries.map((entry) => (
-          <li key={entry.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-x-4 border-b border-line sm:gap-x-6">
+          <li key={entry.id} className="grid grid-cols-[4rem_1fr_auto] items-center gap-x-4 border-b border-line sm:grid-cols-[4rem_1fr_auto_auto] sm:gap-x-6">
             <Poster src={entry.poster} title="" sizes="64px" className="h-24 w-16" />
             <div className="min-w-0 py-3">
               <Link href={`/${lang}/film/${entry.id}`} className="board text-2xl uppercase hover:underline">{entry.title}</Link>
@@ -33,7 +35,12 @@ function Rows({ title, entries, lang }: { title: string; entries: Entry[]; lang:
                 {entry.hidden ? dict.list.unhide : entry.seen ? dict.list.unmarkSeen : dict.list.markSeen}
               </button>
             </div>
-            {!entry.hidden && <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="grid size-11 place-items-center hover:bg-ink hover:text-ground">
+            {entry.seen && (
+              <div className="max-sm:col-span-3 max-sm:row-start-2 max-sm:pt-1 max-sm:pb-4">
+                <TasteButtons id={entry.id} title={entry.title} lang={lang} />
+              </div>
+            )}
+            {!entry.hidden && <button type="button" onClick={() => removeEntry(entry.id)} aria-label={`${dict.list.remove} ${entry.title}`} title={dict.list.remove} className="col-start-3 row-start-1 grid size-11 sm:col-start-4 place-items-center hover:bg-ink hover:text-ground">
               <X className="size-5" aria-hidden />
             </button>}
           </li>
@@ -65,7 +72,7 @@ export function WatchlistView({ lang, sync }: { lang: Lang; sync: boolean }) {
         <p className="mt-3 text-muted">{linked ? dict.noteSynced : dict.note}</p>
         <SeriesRows entries={series} lang={lang} />
         <Rows title={dict.want} entries={want} lang={lang} />
-        <Rows title={dict.done} entries={entries.filter((e) => e.seen)} lang={lang} />
+        <Rows title={dict.done} note={entries.some((e) => e.taste) ? undefined : dict.rateNote} entries={entries.filter((e) => e.seen)} lang={lang} />
         <Rows title={dict.hidden} entries={entries.filter((e) => e.hidden)} lang={lang} />
       </div>
       {sync && <SyncPanel key="sinkron" lang={lang} />}

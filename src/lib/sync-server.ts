@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { AHEAD } from "./episodes";
 import type { Following } from "./my-series";
 import { digest, isCode, makeCode, redis } from "./redis";
-import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, type Item, type SyncReply } from "./sync-items";
+import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, TASTES, type Item, type SyncReply, type Taste } from "./sync-items";
 import type { Entry } from "./watchlist";
 
 /**
@@ -111,6 +111,7 @@ const readFilm = (id: number, d: Loose): Entry => ({
   runtime: count(d.runtime, 5000),
   seen: d.seen === true,
   ...(d.hidden === true && { hidden: true }),
+  ...(d.seen === true && TASTES.includes(d.taste as Taste) && { taste: d.taste as Taste }),
 });
 function readSeries(id: number, d: Loose): Following | null {
   const season = count(d.season, 9998);

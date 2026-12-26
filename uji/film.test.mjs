@@ -62,6 +62,33 @@ test("film yang sudah ditonton dilewati dan daftarnya tetap terisi", async () =>
   assert.ok(baru.length >= 5 && !baru.some((id) => awal.includes(id)), "pilihan baru mengulang film");
 });
 
+test("selera: yang mirip kesukaan didahulukan beserta alasannya", async () => {
+  const cookie = "suka=2; lewati=2";
+  const [biasa, selera, berikut] = (await Promise.all([buka("/id"), buka("/id", { cookie }), buka("/id?set=1", { cookie })])).map(pilihan);
+  assert.ok(biasa.every((p) => !p.reason), "ada alasan padahal belum ada penilaian");
+  assert.equal(selera[0].reason, "Karena kamu suka Film Uji 2.");
+  assert.ok(selera[0].id <= 14, `film ${selera[0].id} tidak ada hubungannya dengan film 2`);
+  assert.ok(selera.length <= 10 && new Set(selera.map((p) => p.id)).size === selera.length);
+  assert.ok(!selera.some((p) => p.id === 2 || berikut.some((q) => q.id === p.id)), "film berulang");
+});
+
+test("selera tetap mematuhi waktu, layanan, dan suasana", async () => {
+  const cookie = "suka=2.5.9; lewati=2.5.9";
+  const [waktu, layanan, suasana] = (await Promise.all([buka("/id?time=90", { cookie }), buka("/id?on=489", { cookie }), buka("/id?mood=tegang", { cookie })])).map(pilihan);
+  assert.ok(waktu.length > 0 && waktu.every((p) => p.runtime <= 90));
+  assert.ok(layanan.length > 0 && layanan.every((p) => p.services.includes("Vidio")));
+  assert.ok(suasana.length > 0 && suasana.every((p) => [53, 27].some((g) => cariFilm(p.id).genre_ids.includes(g))));
+});
+
+test("selera: kurang suka menurunkan film segenre, dan penilaian ngawur diabaikan", async () => {
+  const biasa = idPilihan(await buka("/id"));
+  const tolak = biasa[0];
+  const segenre = (id) => cariFilm(id).genre_ids.some((g) => cariFilm(tolak).genre_ids.includes(g));
+  const urutan = idPilihan(await buka("/id", { cookie: `kurang=${tolak}; lewati=${tolak}` }));
+  assert.ok(!segenre(urutan[0]) && urutan.length >= 5);
+  assert.deepEqual(idPilihan(await buka("/id", { cookie: "suka=<x>.-1.999999999; kurang=abc" })), biasa);
+});
+
 test("cookie dan parameter ngawur aman", async () => {
   const biasa = idPilihan(await buka("/id"));
   const rusak = await buka("/id", { cookie: "layanan=<x>.8a.999; lewati=abc..-1.NaN" });

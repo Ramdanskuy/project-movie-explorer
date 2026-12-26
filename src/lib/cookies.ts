@@ -1,6 +1,9 @@
 /** Cookie yang ditulis di browser dan dibaca server saat memilih film. Isinya daftar ID dipisah titik. */
 export const SERVICES_COOKIE = "layanan";
 export const SKIP_COOKIE = "lewati";
+/** Film yang dinilai suka atau kurang suka, dari yang terbaru. */
+export const LIKED_COOKIE = "suka";
+export const DISLIKED_COOKIE = "kurang";
 export const SKIP_SERIES_COOKIE = "lewati-serial";
 /** Serial yang sedang diikuti, paling banyak tiga. Server hanya memakai jumlahnya untuk menyediakan tempat. */
 export const FOLLOWING_COOKIE = "lanjut";

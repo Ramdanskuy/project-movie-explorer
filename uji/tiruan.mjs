@@ -36,7 +36,7 @@ const SARINGAN = {
   with_watch_providers: (x, v) => punya(jangkauan(x), `${v}|`),
   with_genres: (x, v) => punya(x.genre_ids, v),
   without_genres: (x, v) => !angka(v).some((n) => x.genre_ids.includes(n)),
-  with_people: (x, v) => karya(Number(v)).includes(x.id),
+  with_people: (x, v) => angka(v).some((id) => karya(id).includes(x.id)),
   with_original_language: (x, v) => x.original_language === v,
   "with_runtime.gte": (x, v) => x.runtime >= Number(v),
   "with_runtime.lte": (x, v) => (x.durasiSaringan ?? x.runtime) <= Number(v),

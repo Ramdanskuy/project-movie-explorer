@@ -5,7 +5,8 @@ import { t, type Lang } from "@/lib/i18n";
 import { secondary } from "@/lib/styles";
 import { follow, unfollow, useFollowing } from "@/lib/my-series";
 import type { Pick, Plan } from "@/lib/tmdb";
-import { removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
+import { TASTES } from "@/lib/sync-items";
+import { rate, removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
 
 type Props = { film: Omit<Entry, "seen">; lang: Lang };
 
@@ -44,6 +45,28 @@ export function SeenButton({ film, lang }: Props) {
       <Icon className="size-5" aria-hidden />
       {seen ? dict.unmarkSeen : dict.markSeen}
     </button>
+  );
+}
+
+/** Penilaian satu ketukan untuk film yang sudah ditonton. Mengetuk pilihan yang sama membatalkannya. */
+export function TasteButtons({ id, title, lang, onField }: { id: number; title: string; lang: Lang; onField?: boolean }) {
+  const dict = t(lang).list;
+  const entry = useWatchlist().find((e) => e.id === id);
+  if (!entry?.seen) return null;
+  const paint = onField
+    ? "min-h-12 border-current hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field"
+    : "min-h-11 border-line hover:border-ink aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent";
+  return (
+    <div role="group" aria-label={`${dict.rate} ${title}`}>
+      {onField && <p aria-hidden className="mb-2 text-lg font-semibold">{dict.rate}</p>}
+      <div className="flex flex-wrap gap-2">
+        {TASTES.map((taste) => (
+          <button key={taste} type="button" aria-pressed={entry.taste === taste} onClick={() => rate(id, entry.taste === taste ? undefined : taste)} className={`border-2 px-3 font-semibold whitespace-nowrap ${paint}`}>
+            {dict.tastes[taste]}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

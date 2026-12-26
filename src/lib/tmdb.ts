@@ -7,12 +7,12 @@ export const REGION = "ID";
 // Judul selalu diminta dalam bahasa Inggris. Tanpa terjemahan Indonesia, TMDB memberi judul
 // dalam bahasa asli filmnya, yang sering tidak dikenal penonton di sini.
 export const LANGUAGE = "en-US";
-const SET_SIZE = 10;
+export const SET_SIZE = 10;
 const MIN_PICKS = 5;
 const MAX_SETS = 6;
 
 // Suasana bukan data TMDB; ini terjemahan kasar lewat genre ("|" berarti salah satu, "," berarti semua).
-const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
+export const MOOD_GENRES: Record<Mood, { with: string; without?: string }> = {
   santai: { with: "35|10751|16", without: "27,53" },
   seru: { with: "28|12", without: "27" },
   tegang: { with: "53|27" },
@@ -152,7 +152,7 @@ export async function getFilm(lang: Lang, id: number): Promise<Film | null> {
   };
 }
 
-const toPick = ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services }: Film): Pick =>
+export const toPick = ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services }: Film): Pick =>
   ({ id, title, year, poster, backdrop, rating, runtime, overview, genres, services });
 
 /** Film menurut ID, dengan urutan yang sama. Yang sudah dihapus dari TMDB dilewati. */
@@ -160,8 +160,12 @@ export async function getPicks(lang: Lang, ids: number[]): Promise<Pick[]> {
   return (await Promise.all(ids.map((id) => getFilm(lang, id)))).flatMap((film) => (film ? [toPick(film)] : []));
 }
 
-/** Satu halaman TMDB (20 film) untuk pilihan malam ini. */
-async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, page: number) {
+export const MIN_VOTES = 300;
+export const MIN_RATING = 6.5;
+export const MIN_MINUTES = 60;
+
+/** Satu halaman TMDB (20 film) untuk pilihan malam ini, bisa dipersempit ke orang atau genre tertentu. */
+export async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, page: number, only: { people?: number[]; genres?: number[] } = {}) {
   "use cache";
   cacheLife("hours");
 
@@ -172,16 +176,18 @@ async function discoverTonight({ time, mood, on }: Omit<TonightQuery, "set">, pa
     watch_region: REGION,
     with_watch_monetization_types: "flatrate|free|ads",
     with_watch_providers: on.join("|") || undefined,
-    with_genres: genres?.with,
+    with_genres: only.genres?.join(",") || genres?.with,
     without_genres: genres?.without,
-    "with_runtime.gte": 60,
+    with_people: only.people?.join("|"),
+    "with_runtime.gte": MIN_MINUTES,
     "with_runtime.lte": time,
-    "vote_count.gte": 300,
-    "vote_average.gte": 6.5,
+    "vote_count.gte": MIN_VOTES,
+    "vote_average.gte": MIN_RATING,
     sort_by: "popularity.desc",
     page,
   });
-  return { ids: (raw?.results ?? []).map((item) => item.id), total: raw?.total_results ?? 0 };
+  const films = (raw?.results ?? []).map(({ id, genre_ids }) => ({ id, genres: genre_ids ?? [] }));
+  return { films, ids: films.map((film) => film.id), total: raw?.total_results ?? 0 };
 }
 
 /**

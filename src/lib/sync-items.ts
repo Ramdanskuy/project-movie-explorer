@@ -7,6 +7,10 @@ export type Kind = "f" | "s";
 export type Batch = { f: Item<Entry>[]; s: Item<Following>[] };
 export type SyncReply = Batch & { v: number; devices: number; now: number };
 
+/** Penilaian film yang sudah ditonton. */
+export const TASTES = ["suka", "biasa", "kurang"] as const;
+export type Taste = (typeof TASTES)[number];
+
 /** Catatan paling banyak dalam satu kiriman. Sisanya menyusul di kiriman berikutnya. */
 export const MAX_BATCH = 300;
 /** Jam perangkat yang lebih cepat dari server lebih dari ini dianggap salah setel. */

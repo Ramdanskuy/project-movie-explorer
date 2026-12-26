@@ -5,6 +5,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 ## Fitur
 
 - **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Layanan yang dipilih diingat, dan film yang sudah ditonton atau ditandai "Tidak tertarik" dilewati.
+- **Sesuai selera:** nilai film yang sudah ditonton dengan Suka, Biasa, atau Kurang suka. Malam ini lalu mendahulukan yang mirip, lengkap dengan alasannya.
 - **Jelajah:** pencarian judul dan nama orang, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Aktor dan sutradara:** ketuk nama di halaman film atau serial, atau cari namanya, untuk melihat karya mereka dan mana yang bisa ditonton malam ini.
@@ -60,6 +61,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/app/[lang]` | Halaman untuk setiap bahasa |
 | `src/components` | Komponen tampilan |
 | `src/lib/tmdb.ts` | Semua akses ke TMDB, termasuk cache dan percobaan ulang |
+| `src/lib/taste.ts` | Mengurutkan Malam ini menurut film yang disukai |
 | `src/lib/series.ts` | Data serial dari TMDB; durasi dihitung per episode |
 | `src/lib/person.ts` | Karya aktor dan sutradara, serta pencarian nama |
 | `src/lib/episodes.ts` | Hitungan berapa episode yang muat |

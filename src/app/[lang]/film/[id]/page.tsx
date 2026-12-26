@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Backdrop } from "@/components/backdrop";
 import { TimeBoard } from "@/components/clock";
 import { FilmGrid } from "@/components/film-grid";
-import { SaveButton, SeenButton, SeenStamp } from "@/components/list-buttons";
+import { SaveButton, SeenButton, SeenStamp, TasteButtons } from "@/components/list-buttons";
 import { Poster } from "@/components/poster";
 import { longDate, People, TitleDetails } from "@/components/title-details";
 import { Trailer } from "@/components/trailer";
@@ -61,6 +61,7 @@ async function Detail({ lang, params }: { lang: Lang; params: Params }) {
             <SaveButton film={film} lang={lang} />
             <SeenButton film={film} lang={lang} />
           </div>
+          <TasteButtons id={film.id} title={film.title} lang={lang} onField />
         </div>
         <div className="relative">
           <Poster src={film.poster} title={film.title} sizes="(min-width: 768px) 30vw, 100vw" eager className="aspect-2/3 w-full" />
