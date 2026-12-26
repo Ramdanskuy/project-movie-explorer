@@ -67,7 +67,7 @@ export function SearchForm({ lang, initial = "" }: { lang: Lang; initial?: strin
         autoComplete="off"
         aria-label={dict.label}
         placeholder={dict.label}
-        className="h-10 min-w-0 flex-1 bg-transparent px-3 placeholder:text-muted focus-visible:outline-offset-4"
+        className="h-10 min-w-0 flex-1 bg-transparent px-3 text-ellipsis placeholder:text-muted focus-visible:outline-offset-4"
       />
       <datalist id={listId}>
         {options.map((option) => (

@@ -50,11 +50,11 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         <a href="#isi" className="sr-only z-10 bg-accent px-4 py-3 font-semibold text-on-accent focus:not-sr-only focus:absolute">
           {dict.skip}
         </a>
-        <header className="flex flex-wrap items-center gap-x-2 lg:gap-x-8 px-4 py-2 sm:px-8 lg:h-16 lg:flex-nowrap lg:py-0">
-          <Link href={`/${lang}`} className="board py-2 text-2xl uppercase sm:text-[1.75rem]">
+        <header className="flex flex-wrap items-center gap-x-2 lg:gap-x-6 xl:gap-x-8 px-4 py-2 sm:px-8 lg:h-16 lg:flex-nowrap lg:py-0">
+          <Link href={`/${lang}`} className="board shrink-0 whitespace-nowrap py-2 text-2xl uppercase sm:text-[1.75rem]">
             Movie Explorer
           </Link>
-          <nav aria-label={dict.nav.label} className="order-last flex w-full gap-4 max-[350px]:gap-2.5 max-[350px]:text-sm sm:gap-6 lg:order-none lg:w-auto">
+          <nav aria-label={dict.nav.label} className="order-last flex w-full gap-4 max-[360px]:gap-2.5 max-[360px]:text-sm sm:gap-6 lg:order-none lg:w-auto">
             <Suspense fallback={<NavLinksStatic lang={lang} />}>
               <NavLinks lang={lang} />
             </Suspense>
@@ -63,7 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             </Link>
           </nav>
           <div className="-mr-3 ml-auto flex items-center gap-1 lg:mr-0">
-            <div className="hidden w-72 lg:block">
+            <div className="hidden w-56 lg:block xl:w-72">
               <SearchForm lang={lang} />
             </div>
             <Suspense fallback={<span className="w-20" />}>
