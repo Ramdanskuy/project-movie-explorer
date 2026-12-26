@@ -43,6 +43,7 @@ describe("selera di nonton bareng", { skip: tanpaRedis, concurrency: true }, () 
     const baru = teman();
     assert.equal((await baru.ikut(kode)).status, 422, "belum ada selera sama sekali");
     await baru.pilih(kode, [ids[0]]);
+    assert.ok((await baru.buka(`/id/together/${kode}`)).html.includes("judulnya bisa terlihat oleh yang lain"));
     assert.equal((await baru.ikut(kode)).status, 200);
     const status = await Promise.all([2, 5, 9, 14, 17, 20, 23].map(async (id) => (await teman(`suka=${id}; lewati=${id}`).ikut(kode)).status));
     assert.deepEqual(status, Array(7).fill(200));
