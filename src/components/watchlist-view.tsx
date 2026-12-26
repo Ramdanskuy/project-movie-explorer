@@ -70,6 +70,7 @@ export function WatchlistView({ lang, sync }: { lang: Lang; sync: boolean }) {
       <div className="px-4 pt-8 sm:px-8 sm:pt-12">
         <h1 className="board text-5xl uppercase sm:text-7xl">{dict.title}</h1>
         <p className="mt-3 text-muted">{linked ? dict.noteSynced : dict.note}</p>
+        <Link href={`/${lang}/watchlist/log`} className="mt-2 inline-flex min-h-11 items-center font-semibold underline">{t(lang).log.title}</Link>
         <SeriesRows entries={series} lang={lang} />
         <Rows title={dict.want} entries={want} lang={lang} />
         <Rows title={dict.done} note={entries.some((e) => e.taste) ? undefined : dict.rateNote} entries={entries.filter((e) => e.seen)} lang={lang} />

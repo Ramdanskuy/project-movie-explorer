@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { AHEAD } from "./episodes";
+import { isDay, isMonth, MAX_MONTHS, type MonthLog } from "./log";
 import type { Following } from "./my-series";
 import { digest, isCode, makeCode, redis } from "./redis";
 import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, TASTES, type Item, type SyncReply, type Taste } from "./sync-items";
@@ -112,17 +113,27 @@ const readFilm = (id: number, d: Loose): Entry => ({
   seen: d.seen === true,
   ...(d.hidden === true && { hidden: true }),
   ...(d.seen === true && TASTES.includes(d.taste as Taste) && { taste: d.taste as Taste }),
+  ...(d.seen === true && isDay(d.watched) && { watched: d.watched }),
 });
+function readLog(list: unknown): MonthLog[] {
+  if (!Array.isArray(list)) return [];
+  return list.slice(-MAX_MONTHS).flatMap((item): MonthLog[] => {
+    const [month, episodes, minutes] = Array.isArray(item) ? [item[0], count(item[1], 9999), count(item[2], 99_999)] : [];
+    return isMonth(month) && episodes && minutes !== null && minutes !== undefined ? [[month, episodes, minutes]] : [];
+  });
+}
 function readSeries(id: number, d: Loose): Following | null {
   const season = count(d.season, 9998);
   const episode = count(d.episode, 9999);
   if (season === null || episode === null) return null;
+  const log = readLog(d.log);
   return {
     ...basic(id, d),
     season,
     episode,
     ahead: Array.isArray(d.ahead) ? d.ahead.slice(0, AHEAD).map((m) => count(m, 5000)) : [],
     ...(d.done === true && { done: true }),
+    ...(log.length > 0 && { log }),
     ...((d.news === "baru" || d.news === "dilihat") && { news: d.news }),
     ...(d.hidden === true ? { hidden: true } : TASTES.includes(d.taste as Taste) && { taste: d.taste as Taste }),
   };

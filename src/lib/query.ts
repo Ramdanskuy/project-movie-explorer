@@ -2,6 +2,9 @@ import { GENRES, TV_GENRES } from "./i18n";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
+/** Judul paling banyak saat menghitung genre terbanyak di catatan tontonan. */
+export const MAX_GENRE_TITLES = 40;
+
 export const TIMES = ["90", "120", "150"] as const;
 export const SERIES_TIMES = ["60", "120", "180"] as const;
 export const KINDS = ["film", "series"] as const;

@@ -10,6 +10,7 @@ Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedi
 - **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
 - **Aktor dan sutradara:** ketuk nama di halaman film atau serial, atau cari namanya, untuk melihat karya mereka dan mana yang bisa ditonton malam ini.
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
+- **Catatan tontonan:** film dan episode yang ditonton setiap bulan, total jamnya, dan genre terbanyak. Dibuka dari Watchlist.
 - **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut. Serial yang sudah habis ditonton muncul lagi di Lanjutkan begitu ada episode baru.
 - **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
 - **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Selera semua yang ikut bisa digabungkan untuk mencari film yang cocok bagi semuanya. Tanpa akun.
@@ -52,6 +53,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 
 - Tidak butuh kunci apa pun. TMDB dan Gemini diganti data karangan di folder `uji`, jadi perubahan di TMDB atau Gemini sendiri tidak terdeteksi.
 - Nonton bareng dan sinkron diuji dengan Redis sungguhan. Di laptop keduanya dilewati, kecuali `REDIS_URL` diisi alamat Redis khusus uji.
+- Uji catatan tontonan membaca TypeScript langsung, jadi `npm test` butuh Node.js 22.18 atau lebih baru.
 - `npm test` mengisi folder `.next` dengan data karangan. Jalankan `npm run build` lagi sebelum `npm start`.
 
 ## Struktur
@@ -67,6 +69,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/lib/episodes.ts` | Hitungan berapa episode yang muat |
 | `src/lib/new-episodes.ts` | Pemeriksaan episode baru untuk serial yang sudah habis ditonton |
 | `src/lib/my-series.ts` | Serial yang diikuti dan episode berikutnya, tersimpan di perangkat |
+| `src/lib/log.ts` | Hitungan catatan tontonan per bulan |
 | `src/lib/ask.ts` | Asisten AI: membaca permintaan dan memilih film lewat Gemini |
 | `src/lib/access.ts` | Kode akses untuk asisten |
 | `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, serta mencatat suara dan selera di Redis |

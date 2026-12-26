@@ -111,7 +111,7 @@ export function SeriesPlan({ series, lang, airs, children }: { series: Series; l
     const target = slots[n] ?? { season: last.season, n: last.n + 1 };
     setView(null);
     setShowAll(false);
-    change(dict.marked, () => follow(series, { season: target.season, episode: target.n, ahead: ahead.slice(n) }));
+    change(dict.marked, () => follow(series, { season: target.season, episode: target.n, ahead: ahead.slice(n) }, { episodes: n, minutes: sum(ahead.slice(0, n)) }));
   }
 
   const episodes = loaded[shown];

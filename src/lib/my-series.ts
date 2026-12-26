@@ -1,8 +1,10 @@
 "use client";
 
 import { FOLLOWING_COOKIE, SKIP_SERIES_COOKIE, writeIds, writeRated } from "./cookies";
+import { addEpisodes, dayOf, monthOf, type MonthLog } from "./log";
 import { createStore } from "./store";
 import { rankSeries, type Taste } from "./sync-items";
+import { clock } from "./sync-state";
 
 /**
  * Serial yang diikuti di perangkat ini. `season` dan `episode` menunjuk episode berikutnya yang akan ditonton,
@@ -21,6 +23,8 @@ export type Following = {
   /** Ada episode baru setelah semuanya ditonton. Hilang begitu posisinya diubah. */
   news?: "baru" | "dilihat";
   taste?: Taste;
+  /** Episode yang ditandai sudah ditonton, per bulan. */
+  log?: MonthLog[];
   at?: number;
 };
 type Basic = Pick<Following, "id" | "title" | "year" | "poster">;
@@ -49,11 +53,14 @@ export const findFollowing = find;
 /** Mengembalikan keadaan sebelumnya. Penilaian yang dibuat sesudahnya tidak ikut dibatalkan. */
 export const restore = (id: number, before: Following | undefined) => (before ? put({ ...before, taste: find(id)?.taste ?? before.taste }) : unfollow(id));
 
-/** Memindahkan posisi menonton. Penilaiannya tetap. */
-export function follow(series: Basic, at: Pick<Following, "season" | "episode" | "ahead" | "done">) {
-  const taste = find(series.id)?.taste;
-  put({ ...basic(series), ...at, ...(taste && { taste }) });
+/** Memindahkan posisi menonton. Penilaian dan catatannya tetap; `watched` adalah episode yang baru ditonton. */
+export function follow(series: Basic, at: Pick<Following, "season" | "episode" | "ahead" | "done">, watched?: { episodes: number; minutes: number }) {
+  const { taste, log: before } = find(series.id) ?? {};
+  const log = watched ? addEpisodes(before, monthOf(dayOf(clock())), watched.episodes, watched.minutes) : before;
+  put({ ...basic(series), ...at, ...(taste && { taste }), ...(log && { log }) });
 }
+/** Menghapus satu bulan dari catatan tontonan. Posisi menontonnya tetap. */
+export const forgetMonth = (id: number, month: string) => change(id, { log: find(id)?.log?.filter(([m]) => m !== month) });
 
 export const rateSeries = (id: number, taste: Taste | undefined) => change(id, { taste });
 /** Penilaian baru ditawarkan setelah ada episode yang ditonton. */

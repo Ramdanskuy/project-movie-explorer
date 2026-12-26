@@ -102,6 +102,19 @@ describe("sinkron", { skip: tanpaRedis }, () => {
     assert.deepEqual([1, 2, 3].map((id) => cari(s, id).data.taste), ["kurang", undefined, undefined]);
   });
 
+  test("catatan tontonan ikut tersinkron, yang ngawur dibuang", async () => {
+    const [a, b] = await sepasang();
+    await a.sinkron(0, [
+      catat(film(1, { seen: true, watched: "2026-12-26" }), kini), catat(film(2, { seen: true, watched: "2026-02-31" }), kini), catat(film(3, { watched: "2026-12-26" }), kini),
+    ], [
+      catat(serial(1, 1, 3, { log: [["2026-11", 2, 90], ["2026-12", 5, 230]] }), kini),
+      catat(serial(2, 1, 3, { log: [["2026-13", 1, 1], ["2026-12", -1, 5], ["2026-12", 1, "x"], "x", null, ["2026-10", 1, 0]] }), kini), catat(serial(3, 1, 3, { log: "x" }), kini),
+    ]);
+    const { f, s } = (await b.sinkron()).isi;
+    assert.deepEqual([1, 2, 3].map((id) => cari(f, id).data.watched), ["2026-12-26", undefined, undefined]);
+    assert.deepEqual([1, 2, 3].map((id) => cari(s, id).data.log), [[["2026-11", 2, 90], ["2026-12", 5, 230]], [["2026-10", 1, 0]], undefined]);
+  });
+
   test("grup terpisah, dan data terhapus setelah semua perangkat putus", async () => {
     const [[a, b], lain] = [await sepasang(), perangkat()];
     await a.sinkron(0, [catat(film(1), kini)]);

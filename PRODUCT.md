@@ -35,6 +35,7 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Setiap film, pencarian, dan filter punya URL sendiri.
 - Tampilan dua bahasa, Indonesia dan Inggris. Sinopsis Indonesia yang kosong memakai versi Inggris.
 - Watchlist disimpan di perangkat, tanpa akun. Pengguna bisa menyamakannya antarperangkat dengan kode sekali pakai; perubahan terakhir pada tiap judul yang berlaku, dan salinan di server terhapus bila semua perangkat diputuskan atau setelah 180 hari tidak dibuka.
+- Catatan tontonan memakai tanggal saat judul ditandai, dan tanggal film bisa diubah atau dikosongkan karena banyak film ditandai lama setelah ditonton. Film dari sebelum ada catatan masuk "Tanpa tanggal"; tanggalnya tidak dikira-kira. Episode dihitung per bulan, hanya dari tombol "Tandai … episode ditonton", bukan dari memindahkan posisi.
 - Selera hanya dibaca dari penilaian Suka dan Kurang suka, bukan dari "Tidak tertarik", karena film bisa dilewati dengan alasan lain. Yang dipakai delapan penilaian terbaru dari tiap jenis. Paling banyak setengah pilihan dicarikan khusus; sisanya tetap judul populer, supaya pilihannya tidak itu-itu saja. Selera film dan serial dibaca terpisah.
 - Asisten AI menerima judul film yang dinilai, tetapi hanya untuk memilih di antara film yang sudah cocok dengan permintaan. Permintaannya selalu yang utama, dan halaman asisten memberi tahu bahwa judul itu dikirim ke Google.
 - Asisten AI memakai jatah gratis Gemini (dipilih pengguna), jadi hanya untuk orang dewasa yang diberi kode, bukan untuk umum.
