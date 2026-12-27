@@ -1,28 +1,62 @@
 # Movie Explorer
 
-Aplikasi pencari film untuk memilih tontonan malam ini. Pilih waktu yang tersedia, suasana, dan layanan langganan; aplikasi menampilkan film yang cocok lengkap dengan jam selesainya.
+Bingung mau nonton apa malam ini? Pilih waktu yang kamu punya, suasana, dan layanan langgananmu. Movie Explorer memberi saran film yang cocok, lengkap dengan jam selesainya.
+
+**[Buka situs](https://project-movie-explorer.vercel.app)**
+
+[![Uji otomatis](https://github.com/Ramdanskuy/project-movie-explorer/actions/workflows/uji.yml/badge.svg)](https://github.com/Ramdanskuy/project-movie-explorer/actions/workflows/uji.yml)
+
+![Halaman Malam ini di Movie Explorer](docs/cover.webp)
 
 ## Fitur
 
-- **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Layanan yang dipilih diingat, dan film yang sudah ditonton atau ditandai "Tidak tertarik" dilewati.
-- **Sesuai selera:** nilai film dan serial yang sudah ditonton dengan Suka, Biasa, atau Kurang suka. Malam ini dan halaman Serial lalu mendahulukan yang mirip, lengkap dengan alasannya. Asisten AI ikut mempertimbangkan film yang dinilai.
-- **Jelajah:** pencarian judul dan nama orang, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
-- **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
-- **Aktor dan sutradara:** ketuk nama di halaman film atau serial, atau cari namanya, untuk melihat karya mereka dan mana yang bisa ditonton malam ini.
-- **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
-- **Catatan tontonan:** film dan episode yang ditonton setiap bulan, total jamnya, dan genre terbanyak. Dibuka dari Watchlist.
-- **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode dan selesai jam berapa. Episode terakhirmu diingat, jadi besoknya tinggal lanjut. Serial yang sudah habis ditonton muncul lagi di Lanjutkan begitu ada episode baru.
-- **Asisten AI (opsional):** tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
-- **Nonton bareng (opsional):** kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak tampil sebagai pilihan bersama. Selera semua yang ikut bisa digabungkan untuk mencari film yang cocok bagi semuanya. Tanpa akun.
-- **Sinkron HP dan laptop (opsional):** watchlist dan posisi episode sama di semua perangkat. Tanpa akun: buat kode di halaman Watchlist, lalu masukkan di perangkat lain.
-- **Bisa dipasang di HP:** buka situsnya, lalu pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
-- Bahasa Indonesia dan Inggris, tema terang dan gelap.
+### Memilih tontonan
 
-## Menjalankan
+- **Malam ini:** satu saran film dengan jam mulai dan jam selesai, disaring menurut durasi, suasana, dan layanan streaming di Indonesia. Film yang sudah ditonton atau ditandai "Tidak tertarik" dilewati.
+- **Serial TV:** pilih punya waktu 1, 2, atau 3 jam, lalu lihat cukup untuk berapa episode. Episode terakhirmu diingat, dan serial yang sudah habis ditonton muncul lagi begitu ada episode baru.
+- **Sesuai selera:** nilai tontonanmu dengan Suka, Biasa, atau Kurang suka. Saran berikutnya mendahulukan yang mirip, lengkap dengan alasannya.
+
+### Menjelajah
+
+- **Pencarian** judul dan nama orang, tren, populer, rating tertinggi, terbaru, segera tayang, dan filter genre.
+- **Detail film:** sinopsis, pemeran, tempat menonton, trailer, dan film serupa.
+- **Aktor dan sutradara:** lihat karya mereka dan mana yang bisa ditonton malam ini.
+
+### Menyimpan
+
+- **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
+- **Catatan tontonan:** film dan episode yang ditonton tiap bulan, total jam, dan genre terbanyak.
+- **Sinkron HP dan laptop** (opsional): buat kode di satu perangkat, masukkan di perangkat lain. Tanpa akun.
+
+### Bareng teman dan AI
+
+- **Nonton bareng** (opsional): kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak jadi pilihan bersama. Selera semua peserta bisa digabungkan.
+- **Asisten AI** (opsional): tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
+
+Aplikasi tersedia dalam bahasa Indonesia dan Inggris, punya tema terang dan gelap, dan bisa dipasang di HP: pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.
+
+## Teknologi
+
+| Bagian | Yang dipakai |
+|---|---|
+| Aplikasi | Next.js 16, React 19, TypeScript |
+| Tampilan | Tailwind CSS 4, ikon Lucide |
+| Data film | TMDB API, data streaming dari JustWatch |
+| Fitur opsional | Gemini API (asisten), Upstash Redis (nonton bareng dan sinkron) |
+| Uji dan deploy | GitHub Actions, Vercel |
+
+## Menjalankan di komputer sendiri
 
 Butuh Node.js 20.9 atau lebih baru dan akun [TMDB](https://www.themoviedb.org).
 
-1. Pasang dependensi: `npm install`
+1. Ambil kodenya dan pasang dependensi:
+
+   ```bash
+   git clone https://github.com/Ramdanskuy/project-movie-explorer.git
+   cd project-movie-explorer
+   npm install
+   ```
+
 2. Salin `.env.example` menjadi `.env.local`, lalu isi `TMDB_TOKEN` dengan **API Read Access Token** dari [pengaturan API TMDB](https://www.themoviedb.org/settings/api).
 3. Jalankan: `npm run dev`, lalu buka http://localhost:3000
 
@@ -87,3 +121,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 ## Sumber data
 
 Data dan gambar film berasal dari TMDB. Produk ini memakai API TMDB, tetapi tidak didukung atau disertifikasi oleh TMDB. Data layanan streaming berasal dari JustWatch.
+
+## Pembuat
+
+[Muhammad Ramdan](https://github.com/Ramdanskuy)
