@@ -170,5 +170,9 @@ export async function planSeries(lang: Lang, id: number, time: SeriesQuery["time
   return { id, title, year, poster, backdrop, rating, overview, genres, services, runtime: total, plan };
 }
 
+/** Serial menurut ID, dengan urutan yang sama. Yang sudah dihapus dari TMDB atau tidak muat dilewati. */
+export const getSeriesPicks = async (lang: Lang, ids: number[], time: SeriesQuery["time"]) =>
+  (await Promise.all(ids.map((id) => planSeries(lang, id, time)))).filter((pick) => pick !== null);
+
 export const getTonightSeries = (lang: Lang, { set, time, ...filters }: SeriesQuery, skip: Set<number>) =>
   collect(set, skip, (page) => discoverSeries(filters, page), (id) => planSeries(lang, id, time));

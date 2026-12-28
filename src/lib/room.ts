@@ -1,15 +1,16 @@
 import "server-only";
 import type { Lang } from "./i18n";
-import { readFilter } from "./query";
+import { readFilter, readSeriesFilter, toKind, type Kind } from "./query";
 import { databaseReady, digest, isCode, makeCode, redis } from "./redis";
-import { getTogetherFor, type Rated } from "./taste";
+import { filmSource, getTogetherFor, seriesSource, type Rated } from "./taste";
 
 /**
  * Ruang nonton bareng di Upstash Redis. Satu ruang adalah satu hash yang terhapus sendiri setelah 24 jam:
- * - `films`: ID film dari pembuat ruang, dan `saring`: pilihan waktu, suasana, dan layanannya. Tanpa `saring`, selera tidak bisa dicocokkan.
- * - `v:<id pemilih>`: film yang ditandai orang itu.
- * - `s:<id pemilih>`: selera orang itu, berisi film yang disukai, kurang disukai, dan dilewati, dipisah tanda hubung.
- * - `cocok`: film tambahan yang cocok untuk semua, masing-masing `id:alasan,alasan`. `versi` naik setiap ada selera masuk.
+ * - `jenis`: "series" untuk ruang serial. Tanpa itu isinya film; satu ruang tidak pernah mencampur keduanya.
+ * - `films`: ID judul dari pembuat ruang, dan `saring`: pilihan waktu, suasana, dan layanannya. Tanpa `saring`, selera tidak bisa dicocokkan.
+ * - `v:<id pemilih>`: judul yang ditandai orang itu.
+ * - `s:<id pemilih>`: selera orang itu, berisi judul yang disukai, kurang disukai, dan dilewati, dipisah tanda hubung.
+ * - `cocok`: judul tambahan yang cocok untuk semua, masing-masing `id:alasan,alasan`. `versi` naik setiap ada selera masuk.
  */
 export const VOTER_COOKIE = "suara";
 export const MAX_FILMS = 10;
@@ -22,7 +23,7 @@ const ROOMS_PER_HOUR = 20;
 /** Suara orang lain dihitung terpisah, supaya pilihan sendiri bisa langsung tampil tanpa menunggu server. */
 export type Votes = { others: Record<number, number>; voters: number; tastes: number };
 type Extra = { id: number; because: number[] };
-export type Room = Votes & { films: number[]; extra: Extra[]; mine: number[]; canMatch: boolean; shared: boolean };
+export type Room = Votes & { kind: Kind; films: number[]; extra: Extra[]; mine: number[]; filter?: string; shared: boolean };
 type Fields = Map<string, string>;
 
 export const togetherReady = databaseReady;
@@ -47,7 +48,7 @@ function parse(fields: Fields | null, me: string | undefined): Room | null {
     const [id, because] = entry.split(":");
     return { id: Number(id), because: split(because, ",") };
   }) ?? [];
-  const room: Room = { films, extra, mine: [], others: {}, voters: 0, tastes: tastesOf(fields).length, canMatch: fields.has("saring"), shared: fields.has(`s:${me}`) };
+  const room: Room = { kind: toKind(fields.get("jenis")), films, extra, mine: [], others: {}, voters: 0, tastes: tastesOf(fields).length, filter: fields.get("saring"), shared: fields.has(`s:${me}`) };
   const known = new Set([...films, ...extra.map(({ id }) => id)]);
   for (const [name, ids] of fields) {
     if (!name.startsWith("v:")) continue;
@@ -62,7 +63,7 @@ function parse(fields: Fields | null, me: string | undefined): Room | null {
 }
 
 /** Mengembalikan null bila alamat IP yang sama sudah membuat terlalu banyak ruang. */
-export async function createRoom(films: number[], filter: string | null, ip: string) {
+export async function createRoom(kind: Kind, films: number[], filter: string | null, ip: string) {
   const code = makeCode();
   const limit = `bareng-batas:${digest(ip).slice(0, 24)}`;
   const script = `
@@ -71,9 +72,10 @@ export async function createRoom(films: number[], filter: string | null, ip: str
     if n > tonumber(ARGV[3]) then return 0 end
     redis.call('HSET', KEYS[1], 'films', ARGV[1])
     if ARGV[4] ~= '' then redis.call('HSET', KEYS[1], 'saring', ARGV[4]) end
+    if ARGV[5] == 'series' then redis.call('HSET', KEYS[1], 'jenis', ARGV[5]) end
     redis.call('EXPIRE', KEYS[1], ARGV[2])
     return 1`;
-  const made = await redis("EVAL", script, 2, key(code), limit, films.join("."), ROOM_SECONDS, ROOMS_PER_HOUR, filter ?? "");
+  const made = await redis("EVAL", script, 2, key(code), limit, films.join("."), ROOM_SECONDS, ROOMS_PER_HOUR, filter ?? "", kind);
   return Number(made) === 1 ? code : null;
 }
 
@@ -103,10 +105,11 @@ export async function vote(code: string, me: string, ids: number[]): Promise<Roo
 }
 
 /**
- * Menyimpan selera seseorang dan memperbarui film tambahannya. Yang belum menilai film diwakili film yang ditandainya di ruang ini.
- * Bila selera orang lain masuk selagi filmnya dicari, pencarian diulang dengan selera itu. Film tambahan yang sudah mendapat suara tidak dibuang.
+ * Menyimpan selera seseorang dan memperbarui judul tambahannya. Yang belum menilai apa pun diwakili judul yang ditandainya di ruang ini.
+ * `read` membaca seleranya menurut jenis ruang, yang baru diketahui setelah ruangnya dibuka.
+ * Bila selera orang lain masuk selagi judulnya dicari, pencarian diulang dengan selera itu. Judul tambahan yang sudah mendapat suara tidak dibuang.
  */
-export async function shareTaste(code: string, me: string, lang: Lang, rated: Rated, skip: number[]): Promise<Room | "full" | "empty" | null> {
+export async function shareTaste(code: string, me: string, lang: Lang, read: (kind: Kind) => { rated: Rated; skip: number[] }): Promise<Room | "full" | "empty" | null> {
   const script = `
     if redis.call('EXISTS', KEYS[1]) == 0 then return {} end
     if (redis.call('HGET', KEYS[1], 'versi') or '0') ~= ARGV[3] then return 'stale' end
@@ -132,12 +135,14 @@ export async function shareTaste(code: string, me: string, lang: Lang, rated: Ra
     add(ARGV[4], false)
     redis.call('HSET', KEYS[1], 'cocok', table.concat(out, '.'))
     return redis.call('HGETALL', KEYS[1])`;
-  const mine = [rated.liked, rated.disliked, skip].map((ids) => ids.join(".")).join("-");
 
   for (let attempt = 0; attempt < MAX_TASTES; attempt++) {
     const fields = toFields(await redis("HGETALL", key(code)));
     const filter = fields?.get("saring");
     if (!fields || filter === undefined) return null;
+    const kind = toKind(fields.get("jenis"));
+    const { rated, skip } = read(kind);
+    const mine = [rated.liked, rated.disliked, skip].map((ids) => ids.join(".")).join("-");
     fields.set(`s:${me}`, mine);
     const tastes = tastesOf(fields);
     if (tastes.length > MAX_TASTES) return "full";
@@ -151,7 +156,8 @@ export async function shareTaste(code: string, me: string, lang: Lang, rated: Ra
       if (taste.liked.length + taste.disliked.length > 0) group.set(name, taste);
     }
     if (!group.has(`s:${me}`)) return "empty";
-    const extra = group.size > 1 ? await getTogetherFor(lang, readFilter(filter), seen, [...group.values()], MAX_EXTRA) : [];
+    const source = kind === "series" ? seriesSource(lang, readSeriesFilter(filter)) : filmSource(lang, readFilter(filter));
+    const extra = group.size > 1 ? await getTogetherFor(lang, source, seen, [...group.values()], MAX_EXTRA) : [];
 
     const entries = extra.map(({ id, because }) => `${id}:${because.join(",")}`).join(".");
     const reply = await redis("EVAL", script, 1, key(code), `s:${me}`, mine, fields.get("versi") ?? "0", entries, MAX_EXTRA);

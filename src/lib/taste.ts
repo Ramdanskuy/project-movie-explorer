@@ -88,7 +88,7 @@ function suits({ genres, services }: { genres: string[]; services: string[] }, o
 }
 
 /** Cara membaca satu jenis tontonan: film atau serial. */
-type Source = {
+export type Source = {
   names: Names;
   seen: (id: number) => Promise<Seen | null>;
   /** Calon yang sudah disaring TMDB, beserta nilai tambahnya. */
@@ -103,7 +103,7 @@ export function getTonightFor(lang: Lang, query: TonightQuery, skip: Set<number>
   return personalize(lang, query.set, skip, rated, film.getTonight(lang, query, skip), filmSource(lang, query));
 }
 
-function filmSource(lang: Lang, { time, mood, on }: Omit<TonightQuery, "set">): Source {
+export function filmSource(lang: Lang, { time, mood, on }: Omit<TonightQuery, "set">): Source {
   const filters = { time, mood, on };
   return {
     names: GENRES,
@@ -128,11 +128,10 @@ function filmSource(lang: Lang, { time, mood, on }: Omit<TonightQuery, "set">): 
 }
 
 /**
- * Film yang cocok untuk semua peserta nonton bareng, beserta judul kesukaan yang menjelaskannya.
- * Nilai peserta yang paling tidak cocok dihitung lebih berat, supaya film yang dihindari satu orang tidak naik karena kesukaan yang lain.
+ * Judul yang cocok untuk semua peserta nonton bareng, beserta judul kesukaan yang menjelaskannya.
+ * Nilai peserta yang paling tidak cocok dihitung lebih berat, supaya judul yang dihindari satu orang tidak naik karena kesukaan yang lain.
  */
-export async function getTogetherFor(lang: Lang, query: TonightQuery, skip: Set<number>, group: Rated[], count: number): Promise<{ id: number; because: number[] }[]> {
-  const source = filmSource(lang, query);
+export async function getTogetherFor(lang: Lang, source: Source, skip: Set<number>, group: Rated[], count: number): Promise<{ id: number; because: number[] }[]> {
   const people = (await Promise.all(group.map(async ({ liked, disliked }) => {
     const [likes, dislikes] = await Promise.all([loadSeen(liked, source.seen), loadSeen(disliked, source.seen)]);
     if (likes.length + dislikes.length === 0) return [];
@@ -155,10 +154,14 @@ export async function getTogetherFor(lang: Lang, query: TonightQuery, skip: Set<
   return vary(judged.filter(({ score }) => score > 0)).slice(0, count).map(({ id, because }) => ({ id, because }));
 }
 
-/** Sama untuk serial. TMDB tidak bisa mencari serial menurut orang, jadi pembuat dan pemerannya hanya menambah nilai. */
+/** Sama seperti `getTonightFor`, untuk serial. */
 export function getSeriesFor(lang: Lang, query: SeriesQuery, skip: Set<number>, rated: Rated): Promise<Picks> {
-  const { time, mood, on, set } = query;
-  return personalize(lang, set, skip, rated, tv.getTonightSeries(lang, query, skip), {
+  return personalize(lang, query.set, skip, rated, tv.getTonightSeries(lang, query, skip), seriesSource(lang, query));
+}
+
+/** TMDB tidak bisa mencari serial menurut orang, jadi pembuat dan pemerannya hanya menambah nilai. */
+export function seriesSource(lang: Lang, { time, mood, on }: Omit<SeriesQuery, "set">): Source {
+  return {
     names: TV_GENRES,
     seen: (id) => getSeenSeries(lang, id),
     discover: async (_, genres) => (genres.length > 0 && !mood ? [{ list: (await tv.discoverSeries({ on }, 1, genres)).series, bonus: 0 }] : []),
@@ -171,7 +174,7 @@ export function getSeriesFor(lang: Lang, query: SeriesQuery, skip: Set<number>, 
       const item = await tv.getSeries(lang, id);
       return item && { ...item, makers: item.creators };
     },
-  });
+  };
 }
 
 async function personalize(lang: Lang, set: number, skip: Set<number>, rated: Rated, popular: Promise<Picks>, source: Source): Promise<Picks> {

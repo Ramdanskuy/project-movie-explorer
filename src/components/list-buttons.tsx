@@ -23,10 +23,12 @@ export function SaveButton({ film, lang }: Props) {
   );
 }
 
-/** Menyimpan serial berarti mengikutinya mulai dari episode pertama. */
+/** Menyimpan serial berarti mengikutinya mulai dari episode pertama. Yang sudah berjalan hanya ditampilkan posisinya, supaya tidak terhapus. */
 export function FollowButton({ series, plan, lang }: { series: Pick; plan: Plan; lang: Lang }) {
-  const dict = t(lang).list;
-  const saved = useFollowing().some((e) => e.id === series.id && !e.hidden);
+  const { list: dict, series: words } = t(lang);
+  const entry = useFollowing().find((e) => e.id === series.id);
+  if (entry && hasStarted(entry)) return <p className="flex min-h-12 items-center font-semibold">{entry.done ? words.allDone : words.yours(entry.season, entry.episode)}</p>;
+  const saved = entry !== undefined && !entry.hidden;
   const Icon = saved ? BookmarkCheck : Bookmark;
   return (
     <button type="button" aria-pressed={saved} onClick={() => (saved ? unfollow(series.id) : follow(series, { season: plan.season, episode: plan.from, ahead: plan.ahead }))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>

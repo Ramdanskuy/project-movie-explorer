@@ -30,7 +30,7 @@ Bingung mau nonton apa malam ini? Pilih waktu yang kamu punya, suasana, dan laya
 
 ### Bareng teman dan AI
 
-- **Nonton bareng** (opsional): kirim satu tautan, tiap teman menandai film yang mau ditonton, lalu suara terbanyak jadi pilihan bersama. Selera semua peserta bisa digabungkan.
+- **Nonton bareng** (opsional): kirim satu tautan, tiap teman menandai film atau serial yang mau ditonton, lalu suara terbanyak jadi pilihan bersama. Selera semua peserta bisa digabungkan.
 - **Asisten AI** (opsional): tulis keinginan dengan kalimat biasa, lalu dapat tiga film beserta alasannya. Hanya untuk orang yang diberi kode.
 
 Aplikasi tersedia dalam bahasa Indonesia dan Inggris, punya tema terang dan gelap, dan bisa dipasang di HP: pilih "Instal aplikasi" di menu Chrome (Android) atau Bagikan > "Tambahkan ke Layar Utama" di Safari (iPhone). Tetap butuh internet.

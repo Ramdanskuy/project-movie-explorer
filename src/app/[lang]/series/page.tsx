@@ -9,7 +9,8 @@ import { Controls } from "@/components/tonight-controls";
 import { FOLLOWING_COOKIE, parseIds, SERVICES_COOKIE, SKIP_SERIES_COOKIE, TIME_COOKIE } from "@/lib/cookies";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { parseSeries, tonightHref } from "@/lib/query";
+import { parseSeries, tonightHref, writeFilter } from "@/lib/query";
+import { togetherReady } from "@/lib/room";
 import { primary, secondary } from "@/lib/styles";
 import { getSeriesFor, readRated } from "@/lib/taste";
 
@@ -40,7 +41,7 @@ async function Picks({ lang, searchParams }: { lang: Lang; searchParams: PagePro
           {controls}
         </>
       ) : (
-        <Tonight key={picks.map((pick) => pick.id).join()} kind="series" picks={picks} lang={lang} controls={controls} more={more} together={false} />
+        <Tonight key={picks.map((pick) => pick.id).join()} kind="series" picks={picks} lang={lang} controls={controls} more={more} together={togetherReady()} filter={writeFilter(query)} />
       )}
     </>
   );

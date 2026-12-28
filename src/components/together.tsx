@@ -5,20 +5,23 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowRight, Check, Share2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
+import { syncSeries, useFollowing } from "@/lib/my-series";
+import type { Kind, SeriesTime } from "@/lib/query";
 import type { Votes } from "@/lib/room";
 import { field, primary, secondary } from "@/lib/styles";
 import type { Pick } from "@/lib/tmdb";
 import { syncSkipped, useWatchlist } from "@/lib/watchlist";
 import { Backdrop } from "./backdrop";
 import { TimeBoard } from "./clock";
-import { SaveButton } from "./list-buttons";
+import { FollowButton, SaveButton } from "./list-buttons";
 import { Message } from "./message";
 import { Poster } from "./poster";
 
 const POLL = 4000;
+const wordsFor = (kind: Kind, lang: Lang) => ({ ...t(lang).together, ...(kind === "series" && t(lang).series.together) });
 
-function ShareButton({ lang }: { lang: Lang }) {
-  const dict = t(lang).together;
+function ShareButton({ kind, lang }: { kind: Kind; lang: Lang }) {
+  const dict = wordsFor(kind, lang);
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
   const [link, setLink] = useState("");
 
@@ -57,7 +60,8 @@ function ShareButton({ lang }: { lang: Lang }) {
 type Reply = Votes & { extra: number[] };
 
 /** Tombol untuk mengikutkan selera, lalu keterangan hasilnya. */
-function Match({ code, lang, marked, shared, tastes, found, onShared }: {
+function Match({ kind, code, lang, marked, shared, tastes, found, onShared }: {
+  kind: Kind;
   code: string;
   lang: Lang;
   marked: boolean;
@@ -66,14 +70,17 @@ function Match({ code, lang, marked, shared, tastes, found, onShared }: {
   found: boolean;
   onShared: (reply: Reply) => void;
 }) {
-  const words = t(lang).together;
-  const rated = useWatchlist().some((film) => film.seen && (film.taste === "suka" || film.taste === "kurang"));
+  const words = wordsFor(kind, lang);
+  const isSeries = kind === "series";
+  const [films, following] = [useWatchlist(), useFollowing()];
+  const rated = (isSeries ? following : films.filter((film) => film.seen)).some(({ taste }) => taste === "suka" || taste === "kurang");
   const [state, setState] = useState<"idle" | "sending" | "matchFailed" | "matchFull">("idle");
 
   async function share() {
     setState("sending");
     // Server membaca selera dari cookie, yang bisa sudah dihapus browser walaupun daftarnya masih ada.
-    syncSkipped();
+    if (isSeries) syncSeries();
+    else syncSkipped();
     try {
       const res = await fetch(`/api/together/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taste: lang }) });
       if (!res.ok) return setState(res.status === 409 ? "matchFull" : "matchFailed");
@@ -101,9 +108,12 @@ function Match({ code, lang, marked, shared, tastes, found, onShared }: {
   );
 }
 
-export function Together({ films: offered, extra, lang, code, initial, initialMine, canMatch, initialShared }: {
+export function Together({ kind, time, films: offered, extra, lang, code, initial, initialMine, canMatch, initialShared }: {
+  kind: Kind;
+  /** Waktu pilihan pembuat ruang serial. */
+  time: SeriesTime;
   films: Pick[];
-  /** Film yang ditambahkan karena cocok dengan selera semua yang ikut. */
+  /** Judul yang ditambahkan karena cocok dengan selera semua yang ikut. */
   extra: Pick[];
   lang: Lang;
   code: string;
@@ -113,7 +123,8 @@ export function Together({ films: offered, extra, lang, code, initial, initialMi
   initialShared: boolean;
 }) {
   const dict = t(lang);
-  const words = dict.together;
+  const words = wordsFor(kind, lang);
+  const { series } = dict;
   const router = useRouter();
   // Film tambahan ditaruh di belakang supaya warna film lain tidak ikut bergeser.
   const films = [...offered, ...extra];
@@ -204,16 +215,16 @@ export function Together({ films: offered, extra, lang, code, initial, initialMi
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section aria-labelledby="bareng" className="px-4 py-8 sm:px-8 sm:py-12">
         <h1 id="bareng" className="board text-5xl uppercase sm:text-6xl">{words.title}</h1>
-        <p className="mt-4 max-w-[52ch] text-lg text-muted">{words.body}</p>
+        <p className="mt-4 max-w-[52ch] text-lg text-muted">{words.body}{kind === "series" && ` ${series.pace(series.times[time])}`}</p>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <ShareButton lang={lang} />
+          <ShareButton kind={kind} lang={lang} />
           <p aria-live="polite" className="font-semibold">
             {voters === 0 ? words.nobody : `${voters} ${voters === 1 ? words.voter : words.voters}`}
           </p>
         </div>
         <p role="status" className="mt-3 text-sm text-muted">{problem ? <strong className="text-base text-ink">{words[problem]}</strong> : words.note}</p>
 
-        {canMatch && <Match code={code} lang={lang} marked={mine.length > 0} shared={shared} tastes={others.tastes} found={others.extra.length > 0} onShared={(reply) => { setShared(true); receive(reply); }} />}
+        {canMatch && <Match kind={kind} code={code} lang={lang} marked={mine.length > 0} shared={shared} tastes={others.tastes} found={others.extra.length > 0} onShared={(reply) => { setShared(true); receive(reply); }} />}
 
         {groups.map(({ id, title, list }) => (
           <div key={id} className={title ? "mt-8" : "mt-6"}>
@@ -237,7 +248,7 @@ export function Together({ films: offered, extra, lang, code, initial, initialMi
                       <span className="min-w-0 py-3">
                         <span className="board block text-2xl uppercase wrap-break-word">{film.title}</span>
                         <span className={`mt-1 block ${chosen ? "" : "text-muted"}`}>
-                          {[film.year, film.runtime && `${film.runtime} ${dict.film.minutes}`, film.genres[0], film.services[0]].filter(Boolean).join(" · ")}
+                          {[film.year, film.plan ? series.count(film.plan.count) : film.runtime && `${film.runtime} ${dict.film.minutes}`, film.genres[0], film.services[0]].filter(Boolean).join(" · ")}
                         </span>
                         {film.reason && <span className="mt-1 block">{film.reason}</span>}
                       </span>
@@ -281,18 +292,19 @@ export function Together({ films: offered, extra, lang, code, initial, initialMi
               <p className="text-lg font-semibold">{words.leading} · {most} {most === 1 ? words.vote : words.votes}</p>
               <h2 id="teratas" className="board mt-3 max-w-[14ch] text-[3rem] text-balance uppercase wrap-break-word sm:text-[4rem]">{leader.title}</h2>
               <p className="mt-4 text-lg font-semibold">
-                {[leader.year, leader.runtime && `${leader.runtime} ${dict.film.minutes}`, leader.rating && `${dict.film.rating} ${leader.rating.toFixed(1)}`, leader.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
+                {[leader.year, leader.plan ? `${series.seasons(leader.plan.seasons)} · ${series.each(leader.plan.each)}` : leader.runtime && `${leader.runtime} ${dict.film.minutes}`, leader.rating && `${dict.film.rating} ${leader.rating.toFixed(1)}`, leader.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ")}
               </p>
               {leader.services.length > 0 && <p className="mt-1 text-lg">{leader.services.slice(0, 3).join(", ")}</p>}
+              {leader.plan && <p className="mt-4 text-2xl font-bold">{series.fits(leader.plan.count)}</p>}
               {top.length > 1 && <p className="mt-4 max-w-[46ch] font-semibold">{words.tie}</p>}
             </div>
             <TimeBoard runtime={leader.runtime} lang={lang} />
             <div className="flex flex-wrap gap-3">
-              <Link href={`/${lang}/film/${leader.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
+              <Link href={`/${lang}/${kind}/${leader.id}`} className={`${secondary} hover:bg-on-field hover:text-field`}>
                 {dict.tonight.detail}
                 <ArrowRight className="size-5" aria-hidden />
               </Link>
-              <SaveButton film={leader} lang={lang} />
+              {leader.plan ? <FollowButton series={leader} plan={leader.plan} lang={lang} /> : <SaveButton film={leader} lang={lang} />}
             </div>
           </div>
         </section>

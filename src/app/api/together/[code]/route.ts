@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { parseIds, SKIP_COOKIE } from "@/lib/cookies";
+import { parseIds, SKIP_COOKIE, SKIP_SERIES_COOKIE } from "@/lib/cookies";
 import { isLang } from "@/lib/i18n";
 import { isCode, isVoter, MAX_EXTRA, MAX_FILMS, readIds, readRoom, shareTaste, togetherReady, vote, VOTER_COOKIE, type Room } from "@/lib/room";
 import { readRated } from "@/lib/taste";
@@ -36,7 +36,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/toge
   const me = isVoter(known) ? known : crypto.randomUUID();
   try {
     const room = taste
-      ? await shareTaste(code, me, taste, readRated(jar, "film"), readIds(parseIds(jar.get(SKIP_COOKIE)?.value), 400))
+      ? await shareTaste(code, me, taste, (kind) => ({ rated: readRated(jar, kind), skip: readIds(parseIds(jar.get(kind === "series" ? SKIP_SERIES_COOKIE : SKIP_COOKIE)?.value), 400) }))
       : await vote(code, me, readIds(body.ids, MAX_FILMS + MAX_EXTRA));
     if (room === "full") return new Response(null, { status: 409 });
     if (room === "empty") return new Response(null, { status: 422 });

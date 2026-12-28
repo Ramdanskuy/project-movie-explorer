@@ -44,6 +44,7 @@ Dipakai saat hendak menonton, sendiri atau bersama teman, dari ponsel maupun lap
 - Halaman orang dimulai dari film yang bisa ditonton malam ini, baru daftar karyanya. Acara bincang tidak dihitung sebagai peran, dan peran singkat turun ke bawah.
 - Halaman film dan serial, serta kepala halaman orang, disimpan di server terdekat setelah kunjungan pertama supaya langsung tampil. Karena itu isinya tidak boleh bergantung pada cookie; yang khusus pengguna dibaca di browser atau dimuat terpisah.
 - Nonton bareng terbuka untuk siapa saja yang punya tautannya. Tidak ada nama atau akun, dan ruangnya terhapus setelah 24 jam.
+- Satu ruang nonton bareng berisi film saja atau serial saja, sesuai halaman tempat ruangnya dibuat. Jumlah episode di ruang serial dihitung dari awal serial untuk waktu pilihan pembuat ruang, supaya semua orang membandingkan angka yang sama. Seleranya juga dibaca dari jenis yang sama.
 - Selera di nonton bareng hanya ikut bila orangnya menekan tombolnya sendiri, karena judul kesukaannya bisa terlihat sebagai alasan. Yang belum pernah menilai film diwakili film yang ditandainya di ruang itu. Mulai dua orang, paling banyak lima film ditambahkan sesuai waktu, suasana, dan layanan pilihan pembuat ruang; penilaian orang yang paling tidak cocok dihitung lebih berat. Ruang dari asisten AI tidak memakainya, karena permintaan di sana lebih rinci daripada saringan itu.
 - "Suasana" bukan data TMDB; harus diterjemahkan dari genre atau kata kunci.
 

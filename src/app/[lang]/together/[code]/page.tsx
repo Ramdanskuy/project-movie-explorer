@@ -8,24 +8,30 @@ import { Message } from "@/components/message";
 import { Together } from "@/components/together";
 import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { readSeriesFilter } from "@/lib/query";
 import { readRoom, togetherReady, VOTER_COOKIE, type Room } from "@/lib/room";
+import { getSeries, getSeriesPicks } from "@/lib/series";
 import { primary } from "@/lib/styles";
-import { getPicks, type Pick } from "@/lib/tmdb";
+import { getFilm, getPicks, type Pick } from "@/lib/tmdb";
 
 type Params = PageProps<"/[lang]/together/[code]">["params"];
+
+const timeOf = (room: Room) => readSeriesFilter(room.filter ?? "").time;
+const picksOf = (lang: Lang, room: Room, ids: number[]) => (room.kind === "series" ? getSeriesPicks(lang, ids, timeOf(room)) : getPicks(lang, ids));
 
 const load = cache(async (lang: Lang, code: string) => {
   await connection();
   const room = await readRoom(code, (await cookies()).get(VOTER_COOKIE)?.value);
-  return room && { room, films: await getPicks(lang, room.films) };
+  return room && { room, films: await picksOf(lang, room, room.films) };
 });
 
-// Judul, gambar, dan daftar film ini tampil sebagai pratinjau saat tautannya dikirim lewat WhatsApp.
+// Judul, gambar, dan daftarnya tampil sebagai pratinjau saat tautannya dikirim lewat WhatsApp.
 export async function generateMetadata({ params }: PageProps<"/[lang]/together/[code]">): Promise<Metadata> {
   const lang = await getLang();
-  const dict = t(lang).together;
   const { code } = await params;
-  const films = togetherReady() ? ((await load(lang, code).catch(() => null))?.films ?? []) : [];
+  const loaded = togetherReady() ? await load(lang, code).catch(() => null) : null;
+  const dict = { ...t(lang).together, ...(loaded?.room.kind === "series" && t(lang).series.together) };
+  const films = loaded?.films ?? [];
   const image = films.find((film) => film.backdrop)?.backdrop;
   const description = [films.map((film) => film.title).slice(0, 4).join(", "), dict.preview].filter(Boolean).join(". ");
   return {
@@ -36,13 +42,18 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/together/[
   };
 }
 
-/** Film tambahan, dengan judul kesukaan peserta sebagai alasannya. */
+/** Judul tambahan, dengan judul kesukaan peserta sebagai alasannya. */
 async function getExtra(lang: Lang, room: Room): Promise<Pick[]> {
   const dict = t(lang).together;
-  const [films, sources] = await Promise.all([room.extra.map(({ id }) => id), room.extra.flatMap(({ because }) => because)].map((ids) => getPicks(lang, ids)));
+  // Serial kesukaan bisa saja tidak muat di waktunya, jadi judulnya tidak diambil lewat rencana episode.
+  const find = room.kind === "series" ? getSeries : getFilm;
+  const [films, sources] = await Promise.all([
+    picksOf(lang, room, room.extra.map(({ id }) => id)),
+    Promise.all([...new Set(room.extra.flatMap(({ because }) => because))].map((id) => find(lang, id))),
+  ]);
   return films.map((film) => {
     const because = room.extra.find(({ id }) => id === film.id)?.because ?? [];
-    const titles = because.flatMap((id) => sources.find((source) => source.id === id)?.title ?? []);
+    const titles = because.flatMap((id) => sources.find((source) => source?.id === id)?.title ?? []);
     return titles.length > 0 ? { ...film, reason: dict.because(titles.join(` ${dict.and} `)) } : film;
   });
 }
@@ -60,13 +71,15 @@ async function Content({ lang, params }: { lang: Lang; params: Params }) {
   const { films, room } = loaded;
   return (
     <Together
+      kind={room.kind}
+      time={timeOf(room)}
       films={films}
       extra={await getExtra(lang, room)}
       lang={lang}
       code={code}
       initial={{ others: room.others, voters: room.voters, tastes: room.tastes, extra: room.extra.map(({ id }) => id) }}
       initialMine={room.mine}
-      canMatch={room.canMatch}
+      canMatch={room.filter !== undefined}
       initialShared={room.shared}
     />
   );

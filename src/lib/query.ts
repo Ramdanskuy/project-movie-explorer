@@ -51,8 +51,9 @@ export function parseTonight(params: SearchParams, remembered: string[]): Tonigh
 }
 
 /** Bentuk singkat untuk disimpan di ruang nonton bareng. Dibaca lagi dengan `readFilter`. */
-export const writeFilter = ({ time, mood, on }: TonightQuery) => new URLSearchParams({ ...(time && { time }), ...(mood && { mood }), on: on.join(",") }).toString();
+export const writeFilter = ({ time, mood, on }: TonightQuery | SeriesQuery) => new URLSearchParams({ ...(time && { time }), ...(mood && { mood }), on: on.join(",") }).toString();
 export const readFilter = (text: string) => parseTonight(Object.fromEntries(new URLSearchParams(text)), []);
+export const readSeriesFilter = (text: string) => parseSeries(Object.fromEntries(new URLSearchParams(text)), [], undefined);
 
 export const parseSeriesTime = (value: string | undefined): SeriesTime => pick(SERIES_TIMES, value) ?? "120";
 
@@ -61,6 +62,7 @@ export function parseSeries(params: SearchParams, remembered: string[], time: st
   return { ...parseTonight(params, remembered), time: parseSeriesTime(one(params.time) ?? time) };
 }
 
+export const toKind = (value: unknown): Kind => (value === "series" ? "series" : "film");
 export const parseKind = (params: SearchParams) => pick(KINDS, one(params.kind));
 
 export function parseExplore(params: SearchParams): ExploreQuery {
