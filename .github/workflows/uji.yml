@@ -36,3 +36,11 @@ jobs:
       - run: npm test
         env:
           REDIS_URL: redis://localhost:6379
+      # Potret halaman yang tampilannya patah, bisa diunduh dari halaman hasil uji.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gambar
+          path: uji/gambar
+          if-no-files-found: ignore
+          retention-days: 7

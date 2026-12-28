@@ -19,12 +19,15 @@ const film = (id, isi = {}) => ({
   overview: `English overview ${id}.`, sinopsis: `Sinopsis film ${id}.`, runtime: 62 + ((id * 13) % 100),
   genre_ids: [GENRE_FILM[id % 18], GENRE_FILM[(id * 7 + 3) % 18]], tawaran: tawaran(id), ...isi,
 });
+/** Judul terpanjang yang wajar, dengan satu kata yang tidak muat di layar HP. */
+export const JUDUL_PANJANG = "Supercalifragilisticexpialidocious dan Petualangan Panjang di Ujung Dunia";
 export const FILM = [
   ...deret(80, (id) => film(id)),
   // TMDB ikut mencocokkan durasi versi rilis lain: lolos saringan 90 menit padahal filmnya 140 menit.
   film(901, { title: "Film Versi Lain", popularity: 5000, vote_count: 8000, runtime: 140, durasiSaringan: 85, tawaran: { flatrate: [LAYANAN[0]] } }),
   film(902, { title: "Film Segera", release_date: hari(30), vote_count: 0 }),
   film(903, { title: `Judul <b>tebal</b> & "kutip"`, vote_count: 100, poster_path: null, sinopsis: "", tawaran: {} }),
+  film(904, { title: JUDUL_PANJANG, vote_count: 100 }),
 ];
 
 const episode = (n, menit, geser = -400) => ({ episode_number: n, name: `Bagian ${n}`, runtime: menit, air_date: hari(geser) });

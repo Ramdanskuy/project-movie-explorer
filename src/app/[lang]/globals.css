@@ -48,7 +48,8 @@
 
 @layer base {
   html { scrollbar-color: var(--muted) var(--ground); }
-  body { background: var(--ground); color: var(--ink); caret-color: var(--accent); }
+  /* Kata yang lebih panjang dari tempatnya turun ke baris baru, supaya halaman tidak melebar ke samping. */
+  body { background: var(--ground); color: var(--ink); caret-color: var(--accent); overflow-wrap: break-word; }
   ::selection { background: #ffc814; color: #10142b; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   [class*="field-"] :focus-visible { outline-color: var(--on-field); }

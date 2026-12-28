@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { rmSync } from "node:fs";
+import { after, before, describe, test } from "node:test";
+import { buatRuang, ip, tanpaRedis } from "./bantu.mjs";
+import { JUDUL_PANJANG, hari, RAHASIA, SUTRADARA } from "./data.mjs";
+import { GAMBAR, nyalakan, tanpaChrome } from "./peramban.mjs";
+
+/** HP kecil sampai layar lebar, termasuk tepat sebelum dan sesudah tata letaknya berganti. */
+const LEBAR = [320, 350, 360, 361, 375, 412, 639, 640, 767, 768, 1023, 1024, 1100, 1279, 1280, 1536];
+const film = (id, isi) => ({ id, title: `Film Uji ${id}`, year: "2010", poster: `/film${id}.jpg`, runtime: 148, at: id, ...isi });
+const serial = (id, isi) => ({ id, title: `Serial Uji ${id}`, year: "2010", poster: `/serial${id}.jpg`, season: 1, episode: 2, ahead: [45, 46, 47], at: id, ...isi });
+const DAFTAR = "movie-explorer:watchlist";
+const SIMPANAN = {
+  [DAFTAR]: JSON.stringify([
+    film(1, { seen: false }), film(904, { title: JUDUL_PANJANG, seen: false }), film(2, { seen: true, taste: "suka", watched: hari(-3), again: true }),
+    film(3, { seen: true, taste: "biasa", watched: hari(-40) }), film(905, { title: JUDUL_PANJANG, seen: true, watched: hari(-2) }),
+  ]),
+  "movie-explorer:series": JSON.stringify([serial(501, { title: "Serial Tayang", season: 2, news: "baru" }), serial(502, { title: JUDUL_PANJANG, episode: 1 }), serial(3, { done: true, taste: "suka" })]),
+};
+const COOKIE = { akses: createHash("sha256").update(RAHASIA.kode).digest("hex") };
+
+/** Dijalankan di dalam halaman. Mengembalikan daftar bagian yang patah. */
+function periksa() {
+  const lebar = document.documentElement.clientWidth;
+  const sebut = (x) => `<${x.localName}> "${(x.innerText || x.ariaLabel || x.placeholder || "").trim().slice(0, 40)}"`;
+  const tampak = (x) => x.checkVisibility() && !x.closest(".sr-only, [aria-hidden=true], svg");
+  const bisaDigeser = (x) => { for (; x; x = x.parentElement) if (["auto", "scroll"].includes(getComputedStyle(x).overflowX)) return true; return false; };
+  const kotakTeks = (simpul) => { const r = document.createRange(); r.selectNodeContents(simpul); return [...r.getClientRects()].filter((k) => k.width > 0); };
+  const tulisan = (x) => { const jalan = document.createTreeWalker(x, NodeFilter.SHOW_TEXT), isi = []; while (jalan.nextNode()) if (jalan.currentNode.data.trim() && tampak(jalan.currentNode.parentElement)) isi.push(jalan.currentNode); return isi; };
+  const patah = new Set();
+
+  if (document.documentElement.scrollWidth > lebar) patah.add(`halaman bisa digeser ke samping sampai ${document.documentElement.scrollWidth}px`);
+
+  for (const simpul of tulisan(document.body)) {
+    const x = simpul.parentElement;
+    // Tulisan yang memang dipotong dengan titik-titik tidak dihitung.
+    if (bisaDigeser(x) || x.closest(".truncate, [class*=line-clamp]")) continue;
+    if (kotakTeks(simpul).some((k) => k.left < -1 || k.right > lebar + 1)) patah.add(`tulisan keluar dari layar: ${sebut(x)}`);
+  }
+  for (const x of document.querySelectorAll("button, a")) if (tampak(x) && getComputedStyle(x).display !== "inline" && x.scrollWidth > x.clientWidth + 1 && !x.querySelector(".sr-only")) patah.add(`isi tombol meluber: ${sebut(x)}`);
+
+  const kepala = [...document.querySelectorAll("header a, header button, header input")].filter(tampak);
+  for (const x of kepala) {
+    const k = x.getBoundingClientRect();
+    if (k.right > lebar + 1) patah.add(`header keluar dari layar: ${sebut(x)}`);
+    if (new Set(tulisan(x).flatMap(kotakTeks).map((b) => Math.round(b.top))).size > 1) patah.add(`header patah menjadi dua baris: ${sebut(x)}`);
+    for (const y of kepala) {
+      if (x === y || x.contains(y) || y.contains(x)) continue;
+      const l = y.getBoundingClientRect();
+      if (Math.min(k.right, l.right) - Math.max(k.left, l.left) > 1 && Math.min(k.bottom, l.bottom) - Math.max(k.top, l.top) > 1) patah.add(`header bertumpuk: ${[sebut(x), sebut(y)].sort().join(" dan ")}`);
+    }
+  }
+  return [...patah];
+}
+
+describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 180_000 }, () => {
+  let chrome;
+  before(async () => {
+    rmSync(GAMBAR, { recursive: true, force: true });
+    chrome = await nyalakan();
+  });
+  after(() => chrome?.matikan());
+
+  /** Membuka satu halaman dalam dua bahasa dan semua lebar. Bila ada yang patah, potretnya disimpan. */
+  async function rapi(alamat, isi) {
+    const tab = await chrome.tab({ cookie: COOKIE, simpanan: SIMPANAN });
+    try {
+      const patah = [];
+      for (const bahasa of ["id", "en"]) {
+        await tab.lebar(LEBAR[0]);
+        await tab.buka(`/${bahasa}${alamat}`);
+        await tab.sampai(`"${isi}" tampil di /${bahasa}${alamat}`, (isi) => document.querySelector(isi)?.checkVisibility(), isi);
+        for (const lebar of LEBAR) {
+          await tab.lebar(lebar);
+          const hasil = await tab.jalankan(periksa);
+          if (hasil.length === 0) continue;
+          await tab.potret(`${bahasa}${alamat.replace(/\W+/g, "-")}-${lebar}`);
+          patah.push(...hasil.map((h) => `/${bahasa}${alamat} pada ${lebar}px: ${h}`));
+        }
+      }
+      assert.deepEqual(patah, []);
+      assert.deepEqual(tab.galat, [], "ada galat di browser");
+    } finally {
+      await tab.tutup();
+    }
+  }
+
+  // Penandanya memastikan yang diperiksa memang halaman itu, bukan halaman galat.
+  for (const [nama, alamat, isi] of [
+    ["malam ini", "", "#judul"],
+    ["asisten", "/ask?q=film+keluarga+tampilan", "main form"],
+    ["jelajah", "/explore", "main a[href*='/film/']"],
+    ["hasil pencarian", "/explore?q=super", "main a[href*='/film/904']"],
+    ["film", "/film/1", "main h1"],
+    ["film berjudul panjang", "/film/904", "main h1"],
+    ["serial malam ini", "/series", "main a[href*='/series/']"],
+    ["detail serial", "/series/501", "main h1"],
+    ["orang", `/person/${SUTRADARA}`, "main h1"],
+    ["watchlist", "/watchlist", "main a[href*='/film/904']"],
+    ["catatan tontonan", "/watchlist/log", "main a[href*='/film/905']"],
+    ["halaman yang tidak ada", "/ngawur", "main a"],
+  ]) test(`${nama} rapi di semua lebar layar`, () => rapi(alamat, isi));
+
+  test("ruang nonton bareng rapi di semua lebar layar", { skip: tanpaRedis }, async () => {
+    const [film, serial] = await Promise.all([buatRuang(), buatRuang(ip(), "/id/series")]);
+    await rapi(`/together/${film.kode}`, "main button[aria-pressed]");
+    await rapi(`/together/${serial.kode}`, "main button[aria-pressed]");
+  });
+
+  /** Uji tombol: satu tab, dan browser tidak boleh mencatat galat. */
+  const coba = (nama, opsi, jalan) => test(nama, async () => {
+    const tab = await chrome.tab(opsi);
+    try {
+      await tab.lebar(375);
+      await jalan(tab);
+      assert.deepEqual(tab.galat, [], "ada galat di browser");
+    } catch (error) {
+      await tab.potret(nama.replace(/\W+/g, "-")).catch(() => {});
+      throw error;
+    } finally {
+      await tab.tutup();
+    }
+  });
+
+  coba("trailer berhenti saat halamannya ditinggalkan", {}, async (tab) => {
+    const pemutar = () => tab.jalankan(() => document.querySelectorAll("iframe").length);
+    for (const alamat of ["/id/film/1", "/id/series/501"]) {
+      await tab.buka(alamat);
+      await tab.tekan("Putar trailer");
+      await tab.sampai("pemutarnya tampil", () => document.querySelector("iframe")?.checkVisibility());
+      await tab.tekan("Watchlist");
+      await tab.sampai("halaman watchlist", () => location.pathname === "/id/watchlist" && document.querySelector("main h1")?.checkVisibility());
+      assert.equal(await pemutar(), 0, `pemutar dari ${alamat} tertinggal di balik halaman`);
+      await tab.jalankan(() => history.back());
+      await tab.sampai("tombol trailer kembali", () => [...document.querySelectorAll("button")].some((b) => b.checkVisibility() && b.textContent.includes("Putar trailer")));
+      assert.equal(await pemutar(), 0);
+    }
+  });
+
+  coba("menyimpan film yang sudah ditonton tidak menghapus nilai dan tanggalnya", { simpanan: { [DAFTAR]: JSON.stringify([film(1, { seen: true, taste: "suka", watched: hari(-9) })]) } }, async (tab) => {
+    const catatan = () => tab.jalankan((kunci) => { const [{ seen, taste, watched, again = false }] = JSON.parse(localStorage.getItem(kunci)); return { seen, taste, watched, again }; }, DAFTAR);
+    const lama = { seen: true, taste: "suka", watched: hari(-9) };
+    await tab.buka("/id/film/1");
+    await tab.tekan("Simpan");
+    await tab.sampai("tombolnya berubah", () => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Tersimpan"));
+    assert.deepEqual(await catatan(), { ...lama, again: true });
+    await tab.tekan("Tersimpan");
+    await tab.sampai("tombolnya kembali", () => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Simpan"));
+    assert.deepEqual(await catatan(), { ...lama, again: false });
+  });
+
+  coba("tema mengikuti perangkat, bisa diganti, dan diingat", { gelap: true }, async (tab) => {
+    const tema = () => tab.jalankan(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor]);
+    await tab.buka("/id");
+    assert.deepEqual(await tema(), ["dark", "rgb(16, 20, 43)"]);
+    await tab.tekan("Ganti tema terang atau gelap");
+    assert.deepEqual(await tema(), ["light", "rgb(238, 242, 251)"]);
+    await tab.buka("/id/watchlist");
+    assert.deepEqual(await tema(), ["light", "rgb(238, 242, 251)"]);
+  });
+});

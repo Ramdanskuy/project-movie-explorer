@@ -87,6 +87,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 
 - Tidak butuh kunci apa pun. TMDB dan Gemini diganti data karangan di folder `uji`, jadi perubahan di TMDB atau Gemini sendiri tidak terdeteksi.
 - Nonton bareng dan sinkron diuji dengan Redis sungguhan. Di laptop keduanya dilewati, kecuali `REDIS_URL` diisi alamat Redis khusus uji.
+- Tampilannya diperiksa di Chrome sungguhan: setiap halaman dalam dua bahasa dan 16 lebar layar, dari HP kecil sampai layar lebar. Yang dicari: halaman yang bisa digeser ke samping, tulisan yang terpotong, dan header yang patah atau bertumpuk. Potret yang bermasalah ada di `uji/gambar`, dan di GitHub bisa diunduh di bagian **Artifacts**. Tanpa Chrome, uji ini dilewati di laptop; alamatnya bisa diisi lewat `CHROME_PATH`.
 - Uji catatan tontonan membaca TypeScript langsung, jadi `npm test` butuh Node.js 22.18 atau lebih baru.
 - `npm test` mengisi folder `.next` dengan data karangan. Jalankan `npm run build` lagi sebelum `npm start`.
 
