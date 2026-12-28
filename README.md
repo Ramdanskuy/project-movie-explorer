@@ -118,6 +118,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `uji` | Uji otomatis, data karangan, dan tiruan layanan luar |
 | `.github/workflows/uji.yml` | Menjalankan uji di GitHub |
 | `PRODUCT.md`, `DESIGN.md` | Keputusan produk dan desain |
+| `docs/ARSITEKTUR.md` | Susunan sistem, tempat data disimpan, dan rancangan akun |
 
 ## Sumber data
 

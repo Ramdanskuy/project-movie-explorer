@@ -124,17 +124,17 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
   });
 
   coba("trailer berhenti saat halamannya ditinggalkan", {}, async (tab) => {
-    const pemutar = () => tab.jalankan(() => document.querySelectorAll("iframe").length);
     for (const alamat of ["/id/film/1", "/id/series/501"]) {
       await tab.buka(alamat);
       await tab.tekan("Putar trailer");
       await tab.sampai("pemutarnya tampil", () => document.querySelector("iframe")?.checkVisibility());
       await tab.tekan("Watchlist");
       await tab.sampai("halaman watchlist", () => location.pathname === "/id/watchlist" && document.querySelector("main h1")?.checkVisibility());
-      assert.equal(await pemutar(), 0, `pemutar dari ${alamat} tertinggal di balik halaman`);
+      // React membuangnya sesaat setelah halaman baru tampil, lebih lama bila perangkatnya sibuk.
+      await tab.sampai(`pemutar dari ${alamat} dibuang`, () => !document.querySelector("iframe"));
       await tab.jalankan(() => history.back());
       await tab.sampai("tombol trailer kembali", () => [...document.querySelectorAll("button")].some((b) => b.checkVisibility() && b.textContent.includes("Putar trailer")));
-      assert.equal(await pemutar(), 0);
+      assert.equal(await tab.jalankan(() => document.querySelectorAll("iframe").length), 0);
     }
   });
 

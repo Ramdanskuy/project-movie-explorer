@@ -10,7 +10,8 @@ import type { Entry } from "./watchlist";
 
 /**
  * Sinkron tanpa akun di Upstash Redis. Satu grup perangkat adalah satu hash:
- * `f:<id>` dan `s:<id>` berisi catatan film dan serial, `d:<id>` mencatat perangkat, `v` naik setiap ada perubahan.
+ * `f:<id>` dan `s:<id>` berisi catatan film dan serial, `d:<id>` waktu perangkat itu terakhir dipakai (dalam detik),
+ * dan `v` naik setiap ada perubahan. `a` menandai grup milik akun: tidak kedaluwarsa, dan tetap ada walaupun semua perangkatnya keluar.
  * Kunci grup hanya ada di cookie httpOnly; database hanya menyimpan sidiknya, kecuali 10 menit saat kode sambung berlaku.
  */
 const COOKIE = "sinkron";
@@ -18,6 +19,7 @@ const GROUP_SECONDS = 180 * 86_400;
 export const CODE_SECONDS = 600;
 const MAX_RECORDS = 5000;
 const MAX_DEVICES = 10;
+const DAY_SECONDS = 86_400;
 const VERSION_LENGTH = 10;
 
 type Member = { secret: string; device: string };
@@ -35,6 +37,7 @@ export async function writeMember(member: Member) {
 }
 export const clearMember = async () => (await cookies()).delete({ name: COOKIE, path: "/api/sync" });
 const newDevice = () => randomBytes(6).toString("hex");
+const unixNow = () => Math.floor(Date.now() / 1000);
 
 /** Batas percobaan per alamat IP, supaya kode tidak bisa ditebak dan database tidak dibanjiri. */
 export async function allowed(action: string, ip: string, times: number, seconds: number) {
@@ -51,42 +54,52 @@ export async function openPairing(member: Member | null) {
   const script = `
     if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
       if ARGV[4] == '0' then return 0 end
-      redis.call('HSET', KEYS[1], 'v', 0, ARGV[1], 1)
+      redis.call('HSET', KEYS[1], 'v', 0, ARGV[1], ARGV[6])
       redis.call('EXPIRE', KEYS[1], ARGV[5])
     end
     redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
     return 1`;
   const open = (who: Member, create: boolean) =>
-    redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS);
+    redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS, unixNow());
   if (member && Number(await open(member, false)) === 1) return { code, member, created: false };
   const fresh = { secret: randomBytes(32).toString("base64url"), device: newDevice() };
   await open(fresh, true);
   return { code, member: fresh, created: true };
 }
 
-/** Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa. */
+/**
+ * Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa.
+ * Grup yang penuh menolak perangkat baru, kecuali grup akun: di sana perangkat yang paling lama tidak dipakai dikeluarkan.
+ */
 export async function joinGroup(code: string): Promise<Member | "full" | null> {
   if (!isCode(code)) return null;
   const secret = await redis("GETDEL", codeKey(code));
   if (typeof secret !== "string") return null;
   const member = { secret, device: newDevice() };
   const script = `
-    local devices = 0
-    for _, field in ipairs(redis.call('HKEYS', KEYS[1])) do
-      if string.sub(field, 1, 2) == 'd:' then devices = devices + 1 end
+    local all, devices, account = redis.call('HGETALL', KEYS[1]), {}, false
+    for i = 1, #all, 2 do
+      if string.sub(all[i], 1, 2) == 'd:' then devices[#devices + 1] = {all[i], tonumber(all[i + 1])}
+      elseif all[i] == 'a' then account = true end
     end
-    if devices == 0 then return 0 end
-    if devices >= tonumber(ARGV[2]) then return 2 end
-    redis.call('HSET', KEYS[1], ARGV[1], 1)
+    if #devices == 0 then return 0 end
+    local extra = #devices - tonumber(ARGV[2]) + 1
+    if extra > 0 then
+      if not account then return 2 end
+      table.sort(devices, function(x, y) return x[2] < y[2] end)
+      for i = 1, extra do redis.call('HDEL', KEYS[1], devices[i][1]) end
+    end
+    redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
     return 1`;
-  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES));
+  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES, unixNow()));
   return joined === 1 ? member : joined === 2 ? "full" : null;
 }
 
-/** Perangkat terakhir yang keluar ikut menghapus salinan di server. */
+/** Perangkat terakhir yang keluar ikut menghapus salinan di server, kecuali salinan milik akun. */
 export async function leaveGroup({ secret, device }: Member) {
   const script = `
     redis.call('HDEL', KEYS[1], ARGV[1])
+    if redis.call('HEXISTS', KEYS[1], 'a') == 1 then return 1 end
     for _, field in ipairs(redis.call('HKEYS', KEYS[1])) do
       if string.sub(field, 1, 2) == 'd:' then return 1 end
     end
@@ -163,12 +176,14 @@ export async function exchange({ secret, device }: Member, body: Loose, now: num
     ...series.flatMap((i) => [`s:${i.id}`, order(i, rankSeries), JSON.stringify(i.data)]),
   ];
   const script = `
-    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return {} end
+    local used = redis.call('HGET', KEYS[1], ARGV[1])
+    if not used then return {} end
+    if tonumber(ARGV[5]) - tonumber(used) >= ${DAY_SECONDS} then redis.call('HSET', KEYS[1], ARGV[1], ARGV[5]) end
     local since, limit = tonumber(ARGV[2]), tonumber(ARGV[4])
     local v = tonumber(redis.call('HGET', KEYS[1], 'v')) or 0
     if since > v then since = 0 end
     local size, stored = redis.call('HLEN', KEYS[1]), {}
-    for i = 5, #ARGV, 3 do
+    for i = 6, #ARGV, 3 do
       local old = redis.call('HGET', KEYS[1], ARGV[i])
       if (not old and size < limit) or (old and ARGV[i + 1] > string.sub(old, 1, ${ORDER_LENGTH})) then
         if not old then size = size + 1 end
@@ -177,19 +192,19 @@ export async function exchange({ secret, device }: Member, body: Loose, now: num
       end
     end
     if next(stored) then v = redis.call('HINCRBY', KEYS[1], 'v', 1) end
-    redis.call('EXPIRE', KEYS[1], ARGV[3])
+    if redis.call('HEXISTS', KEYS[1], 'a') == 0 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
     local all, out, devices = redis.call('HGETALL', KEYS[1]), {}, 0
     for i = 1, #all, 2 do
       local kind = string.sub(all[i], 1, 2)
       if kind == 'd:' then devices = devices + 1
-      elseif kind ~= 'v' and not stored[all[i]] and tonumber(string.sub(all[i + 1], ${ORDER_LENGTH + 1}, ${ORDER_LENGTH + VERSION_LENGTH})) > since then
+      elseif (kind == 'f:' or kind == 's:') and not stored[all[i]] and tonumber(string.sub(all[i + 1], ${ORDER_LENGTH + 1}, ${ORDER_LENGTH + VERSION_LENGTH})) > since then
         out[#out + 1] = all[i]
         out[#out + 1] = all[i + 1]
       end
     end
     return {v, devices, out}`;
   const since = count(body.v, 1e9) ?? 0;
-  const reply = await redis("EVAL", script, 1, groupKey(secret), `d:${device}`, since, GROUP_SECONDS, MAX_RECORDS, ...records);
+  const reply = await redis("EVAL", script, 1, groupKey(secret), `d:${device}`, since, GROUP_SECONDS, MAX_RECORDS, Math.floor(now / 1000), ...records);
   if (!Array.isArray(reply) || reply.length === 0) return null;
 
   const result: SyncReply = { v: Number(reply[0]), devices: Number(reply[1]), now, f: [], s: [] };

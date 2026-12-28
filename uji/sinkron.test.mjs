@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { after, describe, test } from "node:test";
 import { ip, kirim, tanpaRedis } from "./bantu.mjs";
+import { redis } from "./redis.mjs";
 
 const semua = [];
 /** Satu HP atau laptop dengan cookie sendiri. */
@@ -27,6 +29,16 @@ async function sepasang() {
   await b.sambung((await a.buatKode()).isi.code);
   return [a, b];
 }
+
+/** Melihat dan mengubah isi grup langsung di database. */
+function grup({ cookie }) {
+  const [kunci, id] = cookie.slice("sinkron=".length).split(".");
+  const nama = `sinkron:${createHash("sha256").update(kunci).digest("hex")}`;
+  return { perangkat: `d:${id}`, tulis: (...isi) => redis(["HSET", nama, ...isi]), baca: (isi) => redis(["HGET", nama, isi]), umur: () => redis(["TTL", nama]), batasi: (detik) => redis(["EXPIRE", nama, detik]), hapus: () => redis(["DEL", nama]) };
+}
+const detik = () => Math.floor(Date.now() / 1000);
+/** Bersama dua perangkat dari `sepasang`, grupnya menjadi penuh. */
+const pengisi = () => Array.from({ length: 8 }, (_, i) => [`d:${String(i).repeat(12)}`, detik() - 100 - i]).flat();
 
 const kini = Date.now();
 const film = (id, isi = {}) => ({ id, title: `Film ${id}`, year: "2020", poster: "/a.jpg", runtime: 100, seen: false, ...isi });
@@ -138,6 +150,53 @@ describe("sinkron", { skip: tanpaRedis }, () => {
     const palsu = perangkat();
     palsu.cookie = `sinkron=${"A".repeat(43)}.0123456789ab`;
     assert.equal((await palsu.sinkron()).status, 404);
+  });
+
+  test("grup akun tidak kedaluwarsa dan tetap ada setelah semua perangkat keluar", async () => {
+    const [[a, b], [c]] = await Promise.all([sepasang(), sepasang()]);
+    const [akun, biasa] = [grup(a), grup(c)];
+    try {
+      await akun.tulis("a", 1);
+      // Masa berlaku pendek, supaya terlihat siapa yang diperpanjang dan sisa uji terhapus sendiri.
+      await Promise.all([akun.batasi(3000), biasa.batasi(3000)]);
+      await Promise.all([a.sinkron(0, [catat(film(1), kini)]), c.sinkron(0, [catat(film(1), kini)])]);
+      assert.ok(await akun.umur() <= 3000, "grup akun diberi masa berlaku");
+      assert.ok(await biasa.umur() > 86_400 * 179);
+      const { isi } = await b.sinkron();
+      assert.deepEqual([isi.devices, isi.f.map((x) => x.id), isi.s], [2, [1], []]);
+      await a.putus();
+      await b.putus();
+      assert.ok(await akun.baca("f:1"), "data akun ikut terhapus");
+    } finally {
+      await akun.hapus();
+    }
+  });
+
+  test("perangkat ke-11 menggantikan yang terlama di grup akun, dan ditolak di grup lain", async () => {
+    const [[a, b], [c], baru, ditolak] = [...await Promise.all([sepasang(), sepasang()]), perangkat(), perangkat()];
+    const [akun, biasa] = [grup(a), grup(c)];
+    try {
+      // Angka 1 adalah isi dari versi aplikasi sebelumnya.
+      await Promise.all([akun.tulis("a", 1, ...pengisi(), akun.perangkat, 1), biasa.tulis(...pengisi()), akun.batasi(3000)]);
+      const [kodeAkun, kodeBiasa] = (await Promise.all([b.buatKode(), c.buatKode()])).map((x) => x.isi.code);
+      assert.deepEqual([(await baru.sambung(kodeAkun)).status, (await ditolak.sambung(kodeBiasa)).status], [200, 409]);
+      assert.equal((await baru.sinkron()).isi.devices, 10);
+      assert.deepEqual([(await a.sinkron()).status, (await b.sinkron()).status], [404, 200]);
+    } finally {
+      await Promise.all([akun.hapus(), biasa.hapus()]);
+    }
+  });
+
+  test("waktu terakhir perangkat dipakai dicatat paling banyak sekali sehari", async () => {
+    const [a] = await sepasang();
+    const { perangkat, tulis, baca } = grup(a);
+    const tadi = detik() - 3600;
+    await tulis(perangkat, tadi);
+    await a.sinkron();
+    assert.equal(Number(await baca(perangkat)), tadi);
+    await tulis(perangkat, tadi - 86_400);
+    await a.sinkron();
+    assert.ok(Number(await baca(perangkat)) >= detik() - 60);
   });
 
   test("tebakan kode dibatasi 10 kali", async () => {
