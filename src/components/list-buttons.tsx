@@ -6,17 +6,16 @@ import { secondary } from "@/lib/styles";
 import { follow, hasStarted, rateSeries, unfollow, useFollowing } from "@/lib/my-series";
 import type { Pick, Plan } from "@/lib/tmdb";
 import { TASTES, type Taste } from "@/lib/sync-items";
-import { rate, removeEntry, saveEntry, useWatchlist, type Entry } from "@/lib/watchlist";
+import { isWanted, rate, removeEntry, saveEntry, toggleWanted, useWatchlist, type Entry } from "@/lib/watchlist";
 
 type Props = { film: Omit<Entry, "seen">; lang: Lang };
 
 export function SaveButton({ film, lang }: Props) {
   const dict = t(lang).list;
-  const entry = useWatchlist().find((e) => e.id === film.id);
-  const saved = entry !== undefined && !entry.seen && !entry.hidden;
+  const saved = useWatchlist().some((e) => e.id === film.id && isWanted(e));
   const Icon = saved ? BookmarkCheck : Bookmark;
   return (
-    <button type="button" aria-pressed={saved} onClick={() => (saved ? removeEntry(film.id) : saveEntry(film, false))} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>
+    <button type="button" aria-pressed={saved} onClick={() => toggleWanted(film)} className={`${secondary} hover:bg-on-field hover:text-field aria-pressed:bg-on-field aria-pressed:text-field`}>
       <Icon className="size-5" aria-hidden />
       {saved ? dict.saved : dict.save}
     </button>
@@ -40,7 +39,8 @@ export function FollowButton({ series, plan, lang }: { series: Pick; plan: Plan;
 
 export function SeenButton({ film, lang }: Props) {
   const dict = t(lang).list;
-  const seen = useWatchlist().some((e) => e.id === film.id && e.seen);
+  // Film yang mau ditonton lagi bisa ditandai lagi, dengan tanggal yang baru.
+  const seen = useWatchlist().some((e) => e.id === film.id && e.seen && !e.again);
   const Icon = seen ? EyeOff : Eye;
   return (
     <button type="button" onClick={() => (seen ? removeEntry(film.id) : saveEntry(film, true))} className={`${secondary} hover:bg-on-field hover:text-field`}>

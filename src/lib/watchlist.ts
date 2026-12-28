@@ -6,8 +6,8 @@ import { createStore } from "./store";
 import { rankFilm, type Taste } from "./sync-items";
 import { clock } from "./sync-state";
 
-/** `taste` dan `watched` hanya ada pada film yang sudah ditonton. `watched` adalah tanggalnya, kosong bila tidak diketahui. */
-export type Entry = { id: number; title: string; year: string; poster: string | null; runtime: number | null; seen: boolean; hidden?: boolean; taste?: Taste; watched?: string; at?: number };
+/** `taste`, `watched`, dan `again` hanya ada pada film yang sudah ditonton. `watched` adalah tanggalnya, kosong bila tidak diketahui; `again` berarti mau ditonton lagi. */
+export type Entry = { id: number; title: string; year: string; poster: string | null; runtime: number | null; seen: boolean; hidden?: boolean; taste?: Taste; watched?: string; again?: boolean; at?: number };
 
 const EMPTY: Entry[] = [];
 const MAX_SKIP = 400; // Batas ukuran cookie sekitar 4 KB; yang dibuang adalah tanda terlama.
@@ -28,9 +28,23 @@ export const useWatchlistOrNull = useEntries;
 
 export const removeEntry = remove;
 
+/** Ada di daftar "Mau ditonton". */
+export const isWanted = (e: Entry) => !e.hidden && (!e.seen || Boolean(e.again));
+
 const toEntry = ({ id, title, year, poster, runtime }: Omit<Entry, "seen">) => ({ id, title, year, poster, runtime });
 
-export const saveEntry = (film: Omit<Entry, "seen">, seen: boolean) => put({ ...toEntry(film), seen, ...(seen && { watched: dayOf(clock()) }) });
+/** Menandai ditonton memakai tanggal hari ini. Penilaian dari tontonan sebelumnya tetap. */
+export function saveEntry(film: Omit<Entry, "seen">, seen: boolean) {
+  const taste = seen ? find(film.id)?.taste : undefined;
+  put({ ...toEntry(film), seen, ...(seen && { watched: dayOf(clock()) }), ...(taste && { taste }) });
+}
+/** Memasukkan ke atau mengeluarkan dari "Mau ditonton". Nilai dan tanggal film yang sudah ditonton tidak tersentuh. */
+export function toggleWanted(film: Omit<Entry, "seen">) {
+  const entry = find(film.id);
+  if (entry?.seen) change(film.id, { again: entry.again ? undefined : true });
+  else if (entry && !entry.hidden) remove(film.id);
+  else saveEntry(film, false);
+}
 
 export const rate = (id: number, taste: Taste | undefined) => change(id, { taste });
 export const setWatched = (id: number, watched: string | undefined) => change(id, { watched });

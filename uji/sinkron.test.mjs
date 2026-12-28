@@ -102,6 +102,15 @@ describe("sinkron", { skip: tanpaRedis }, () => {
     assert.deepEqual([1, 2, 3].map((id) => cari(s, id).data.taste), ["kurang", undefined, undefined]);
   });
 
+  test("film yang mau ditonton lagi membawa nilai dan tanggalnya", async () => {
+    const [a, b] = await sepasang();
+    const lagi = { seen: true, taste: "suka", watched: "2026-12-20", again: true };
+    await a.sinkron(0, [catat(film(1, lagi), kini), catat(film(2, { again: true }), kini), catat(film(3, { ...lagi, again: 1 }), kini)]);
+    const { f } = (await b.sinkron()).isi;
+    assert.deepEqual([1, 2, 3].map((id) => { const { seen, taste, watched, again } = cari(f, id).data; return [seen, taste, watched, again]; }),
+      [[true, "suka", "2026-12-20", true], [false, undefined, undefined, undefined], [true, "suka", "2026-12-20", undefined]]);
+  });
+
   test("catatan tontonan ikut tersinkron, yang ngawur dibuang", async () => {
     const [a, b] = await sepasang();
     await a.sinkron(0, [

@@ -114,6 +114,7 @@ const readFilm = (id: number, d: Loose): Entry => ({
   ...(d.hidden === true && { hidden: true }),
   ...(d.seen === true && TASTES.includes(d.taste as Taste) && { taste: d.taste as Taste }),
   ...(d.seen === true && isDay(d.watched) && { watched: d.watched }),
+  ...(d.seen === true && d.again === true && { again: true }),
 });
 function readLog(list: unknown): MonthLog[] {
   if (!Array.isArray(list)) return [];
