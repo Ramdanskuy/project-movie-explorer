@@ -1,13 +1,15 @@
 "use client";
 
 import { Play } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { primary } from "@/lib/styles";
 
 export function Trailer({ videoKey, title, lang }: { videoKey: string; title: string; lang: Lang }) {
   const dict = t(lang).film;
   const [playing, setPlaying] = useState(false);
+  // Halaman yang ditinggalkan hanya disembunyikan Next.js, jadi pemutarnya dibuang supaya tidak terus berbunyi di balik layar.
+  useLayoutEffect(() => () => setPlaying(false), []);
   if (!playing)
     return (
       <>
