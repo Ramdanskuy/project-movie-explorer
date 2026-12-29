@@ -132,5 +132,10 @@ export function createStore<T extends Stamped>(key: string, rank: (entry: T) => 
   /** null saat dirender di server, karena isinya hanya ada di perangkat pengguna. */
   const useEntries = () => useSyncExternalStore<T[] | null>(subscribe, read, () => null);
   const clearGone = () => writeGone({});
-  return { read, find, put, remove, change, patch, items, merge, settle, clearGone, subscribe, useEntries };
+  /** Mengosongkan perangkat ini saja. Dipanggil saat tidak tersambung, jadi tidak ikut menghapus di perangkat lain. */
+  function clear() {
+    clearGone();
+    write([]);
+  }
+  return { read, find, put, remove, change, patch, items, merge, settle, clearGone, clear, subscribe, useEntries };
 }

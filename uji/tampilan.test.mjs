@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { buatRuang, ip, tanpaRedis } from "./bantu.mjs";
+import { buatRuang, grupAkun, ip, tanpaRedis } from "./bantu.mjs";
 import { JUDUL_PANJANG, hari, RAHASIA, SUTRADARA } from "./data.mjs";
 import { GAMBAR, nyalakan, tanpaChrome } from "./peramban.mjs";
 
@@ -109,7 +109,7 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
   });
 
   /** Uji tombol: satu tab, dan browser tidak boleh mencatat galat. */
-  const coba = (nama, opsi, jalan) => test(nama, async () => {
+  const coba = (nama, { skip, ...opsi }, jalan) => test(nama, { skip }, async () => {
     const tab = await chrome.tab(opsi);
     try {
       await tab.lebar(375);
@@ -148,6 +148,65 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
     await tab.tekan("Tersimpan");
     await tab.sampai("tombolnya kembali", () => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Simpan"));
     assert.deepEqual(await catatan(), { ...lama, again: false });
+  });
+
+  /** Menekan tombol masuk dan menunggu kembali dari Google, sampai panelnya menampilkan `teks`. */
+  async function masuk(tab, teks) {
+    await tab.buka("/id/watchlist");
+    await tab.sampai("tombol Google ditekan", () => { const a = document.querySelector('a[href^="/api/sync/google"]'); a?.click(); return Boolean(a); });
+    await tab.sampai(`"${teks}" tampil`, (teks) => document.querySelector("section[aria-labelledby=sinkron]")?.innerText.includes(teks) && !location.search, teks);
+  }
+  async function keluar(tab) {
+    await tab.tekan("Keluar");
+    await tab.sampai("pesan lama hilang saat ditanya", () => document.body.innerText.includes("mau diapakan?") && !document.body.innerText.includes("Sudah masuk."));
+    await tab.tekan("Keluar, simpan di sini");
+    await tab.sampai("pesan sudah keluar", () => document.body.innerText.includes("Sudah keluar. Daftarnya tetap ada di perangkat ini."));
+  }
+  const judul = (tab) => tab.jalankan((kunci) => JSON.parse(localStorage.getItem(kunci) ?? "[]").map((f) => f.id).sort(), DAFTAR);
+  const isi = (...id) => ({ [DAFTAR]: JSON.stringify(id.map((n) => film(n, { seen: false }))) });
+
+  coba("masuk dengan Google, keluar, dan daftarnya kembali lagi", { skip: tanpaRedis, simpanan: isi(1) }, async (tab) => {
+    const akun = `uji-${randomUUID()}`;
+    try {
+      await masuk(tab, "Batal masuk. Daftarmu tidak berubah.");
+      assert.deepEqual(await judul(tab), [1]);
+      tab.google.akun = akun;
+      await masuk(tab, "digabung dengan daftar akunmu");
+      assert.ok(await grupAkun(akun).baca("f:1"), "daftar di perangkat belum sampai ke akun");
+      await tab.tekan("Keluar");
+      await tab.tekan("Keluar, hapus dari sini");
+      await tab.sampai("daftarnya kosong", (kunci) => localStorage.getItem(kunci) === "[]" && !localStorage.getItem("movie-explorer:sync"), DAFTAR);
+      await masuk(tab, "digabung dengan daftar akunmu");
+      assert.deepEqual(await judul(tab), [1]);
+      await keluar(tab);
+      assert.deepEqual(await judul(tab), [1]);
+    } finally {
+      await grupAkun(akun).hapus();
+    }
+  });
+
+  coba("daftar milik akun lain tidak ikut masuk tanpa ditanya", { skip: tanpaRedis, simpanan: isi(1) }, async (tab) => {
+    const [pertama, kedua] = [`uji-${randomUUID()}`, `uji-${randomUUID()}`];
+    try {
+      tab.google.akun = pertama;
+      await masuk(tab, "digabung dengan daftar akunmu");
+      await keluar(tab);
+      tab.google.akun = kedua;
+      await masuk(tab, "berasal dari akun lain");
+      assert.equal(await grupAkun(kedua).baca("f:1"), null, "daftar terkirim sebelum pengguna memilih");
+      await tab.lebar(320);
+      assert.deepEqual(await tab.jalankan(periksa), []);
+      await tab.tekan("Batal masuk");
+      await tab.sampai("pesan batal", () => document.body.innerText.includes("Batal masuk. Daftarmu tidak berubah."));
+      assert.deepEqual(await judul(tab), [1]);
+      await masuk(tab, "berasal dari akun lain");
+      await tab.tekan("Ganti dengan daftar akun ini");
+      await tab.sampai("daftarnya diganti", (kunci) => localStorage.getItem(kunci) === "[]", DAFTAR);
+      assert.equal(await grupAkun(kedua).baca("f:1"), null);
+      assert.ok(await grupAkun(pertama).baca("f:1"), "daftar akun pertama ikut hilang");
+    } finally {
+      await Promise.all([pertama, kedua].map((sub) => grupAkun(sub).hapus()));
+    }
   });
 
   coba("tema mengikuti perangkat, bisa diganti, dan diingat", { gelap: true }, async (tab) => {

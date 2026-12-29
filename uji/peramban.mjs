@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { URL_UJI } from "./bantu.mjs";
+import { kembaliDariGoogle, URL_UJI } from "./bantu.mjs";
 
 const CHROME = [
   process.env.CHROME_PATH,
@@ -56,8 +56,9 @@ export async function nyalakan() {
   });
 
   return {
-    /** Tab dengan cookie dan penyimpanan sendiri. */
-    async tab({ cookie = {}, simpanan = {}, gelap = false } = {}) {
+    /** Tab dengan cookie dan penyimpanan sendiri. `akun` adalah akun yang dipilih di halaman Google; tanpa itu pengguna membatalkan. */
+    async tab({ cookie = {}, simpanan = {}, gelap = false, akun } = {}) {
+      const google = { akun };
       const { browserContextId } = await perintah("Target.createBrowserContext");
       const { targetId } = await perintah("Target.createTarget", { url: "about:blank", browserContextId });
       const { sessionId } = await perintah("Target.attachToTarget", { targetId, flatten: true });
@@ -66,14 +67,18 @@ export async function nyalakan() {
       pendengar.set(sessionId, (method, params) => {
         if (method === "Runtime.exceptionThrown") galat.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
         if (method === "Runtime.consoleAPICalled" && params.type === "error") galat.push(params.args.map((a) => a.value ?? a.description).join(" "));
-        if (method === "Fetch.requestPaused") {
+        if (method === "Fetch.requestPaused" && params.request.url.startsWith("https://accounts.google.com/")) {
+          const minta = new URL(params.request.url).searchParams;
+          const value = google.akun ? kembaliDariGoogle(params.request.url, google.akun) : `${minta.get("redirect_uri")}?${new URLSearchParams({ state: minta.get("state"), error: "access_denied" })}`;
+          kirim("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 302, responseHeaders: [{ name: "location", value }] }).catch(() => {});
+        } else if (method === "Fetch.requestPaused") {
           const jenis = params.request.url.includes("image.tmdb.org") ? "image/svg+xml" : "text/html";
           kirim("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: jenis }], body: jenis === "text/html" ? "" : POSTER }).catch(() => {});
         }
       });
       await Promise.all([
         kirim("Page.enable"), kirim("Runtime.enable"),
-        kirim("Fetch.enable", { patterns: ["https://image.tmdb.org/*", "https://www.youtube-nocookie.com/*"].map((urlPattern) => ({ urlPattern })) }),
+        kirim("Fetch.enable", { patterns: ["https://image.tmdb.org/*", "https://www.youtube-nocookie.com/*", "https://accounts.google.com/*"].map((urlPattern) => ({ urlPattern })) }),
         // Tanpa animasi, supaya ukurannya tidak diambil di tengah gerakan.
         kirim("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }, { name: "prefers-color-scheme", value: gelap ? "dark" : "light" }] }),
         ...Object.entries(cookie).map(([name, value]) => kirim("Network.setCookie", { name, value, url: URL_UJI })),
@@ -94,7 +99,7 @@ export async function nyalakan() {
         throw new Error(`Terlalu lama menunggu ${ket}`);
       };
       return {
-        galat, jalankan, sampai,
+        galat, jalankan, sampai, google,
         async lebar(width, height = 800) {
           await kirim("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
           // Bilah gulir memakan lebar layar di laptop, tetapi tidak di HP dan tablet.

@@ -54,7 +54,7 @@ function Rows({ title, note, entries, lang }: { title: string; note?: string; en
   );
 }
 
-export function WatchlistView({ lang, sync }: { lang: Lang; sync: boolean }) {
+export function WatchlistView({ lang, sync, google }: { lang: Lang; sync: boolean; google: boolean }) {
   const entries = useWatchlist();
   const series = useFollowing();
   const linked = Boolean(useSync());
@@ -65,7 +65,7 @@ export function WatchlistView({ lang, sync }: { lang: Lang; sync: boolean }) {
         <Message title={dict.emptyTitle} body={dict.emptyBody}>
           <Link href={`/${lang}`} className={primary}>{dict.emptyAction}</Link>
         </Message>
-        {sync && <SyncPanel key="sinkron" lang={lang} />}
+        {sync && <SyncPanel key="sinkron" lang={lang} google={google} />}
       </>
     );
   const want = entries.filter(isWanted).sort((a, b) => (a.runtime ?? Infinity) - (b.runtime ?? Infinity));
@@ -80,7 +80,7 @@ export function WatchlistView({ lang, sync }: { lang: Lang; sync: boolean }) {
         <Rows title={dict.done} note={entries.some((e) => e.taste) ? undefined : dict.rateNote} entries={entries.filter((e) => e.seen && !e.again)} lang={lang} />
         <Rows title={dict.hidden} entries={entries.filter((e) => e.hidden)} lang={lang} />
       </div>
-      {sync && <SyncPanel key="sinkron" lang={lang} />}
+      {sync && <SyncPanel key="sinkron" lang={lang} google={google} />}
     </>
   );
 }

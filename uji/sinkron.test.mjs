@@ -1,40 +1,16 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { after, describe, test } from "node:test";
-import { ip, kirim, tanpaRedis } from "./bantu.mjs";
-import { redis } from "./redis.mjs";
+import { isiGrup, perangkat, putuskanSemua, tanpaRedis } from "./bantu.mjs";
 
-const semua = [];
-/** Satu HP atau laptop dengan cookie sendiri. */
-function perangkat(alamatIp = ip()) {
-  let cookie = "";
-  let setelan = "";
-  const minta = async (alamat, isi, opsi = {}) => {
-    const jawaban = await kirim(alamat, isi, { cookie, "x-forwarded-for": alamatIp, ...opsi });
-    setelan = jawaban.headers.getSetCookie().join("; ");
-    const nilai = /sinkron=([^;]*)/.exec(setelan);
-    if (nilai) cookie = nilai[1] && `sinkron=${nilai[1]}`;
-    return jawaban;
-  };
-  const alat = {
-    minta, buatKode: () => minta("/api/sync/pair", {}), sambung: (code) => minta("/api/sync/join", { code }),
-    sinkron: (v = 0, f = [], s = []) => minta("/api/sync", { v, f, s }), putus: () => minta("/api/sync", undefined, { method: "DELETE" }),
-    get cookie() { return cookie; }, set cookie(isi) { cookie = isi; }, get setelan() { return setelan; },
-  };
-  semua.push(alat);
-  return alat;
-}
 async function sepasang() {
   const [a, b] = [perangkat(), perangkat()];
   await b.sambung((await a.buatKode()).isi.code);
   return [a, b];
 }
 
-/** Melihat dan mengubah isi grup langsung di database. */
 function grup({ cookie }) {
   const [kunci, id] = cookie.slice("sinkron=".length).split(".");
-  const nama = `sinkron:${createHash("sha256").update(kunci).digest("hex")}`;
-  return { perangkat: `d:${id}`, tulis: (...isi) => redis(["HSET", nama, ...isi]), baca: (isi) => redis(["HGET", nama, isi]), umur: () => redis(["TTL", nama]), batasi: (detik) => redis(["EXPIRE", nama, detik]), hapus: () => redis(["DEL", nama]) };
+  return { perangkat: `d:${id}`, ...isiGrup(kunci) };
 }
 const detik = () => Math.floor(Date.now() / 1000);
 /** Bersama dua perangkat dari `sepasang`, grupnya menjadi penuh. */
@@ -46,8 +22,8 @@ const serial = (id, season, episode, isi = {}) => ({ id, title: `Serial ${id}`, 
 const catat = (data, at) => ({ id: data.id, at, data });
 const cari = (daftar, id) => daftar.find((x) => x.id === id);
 
-describe("sinkron", { skip: tanpaRedis }, () => {
-  after(() => Promise.all(semua.filter((p) => p.cookie).map((p) => p.putus())));
+describe("sinkron", { skip: tanpaRedis, concurrency: true }, () => {
+  after(putuskanSemua);
 
   test("kode sambung hanya sekali pakai dan kuncinya tersembunyi", async () => {
     const [a, b, c] = [perangkat(), perangkat(), perangkat()];

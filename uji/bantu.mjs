@@ -1,4 +1,6 @@
-import { randomInt } from "node:crypto";
+import { createHash, createHmac, randomInt } from "node:crypto";
+import { RAHASIA } from "./data.mjs";
+import { redis } from "./redis.mjs";
 
 export const URL_UJI = process.env.UJI_URL;
 export const tanpaRedis = process.env.REDIS_URL ? false : "REDIS_URL kosong";
@@ -18,6 +20,47 @@ export async function kirim(alamat, isi, { method = "POST", ...headers } = {}) {
   const res = await fetch(URL_UJI + alamat, { method, headers: { "content-type": "application/json", ...headers }, body: isi === undefined || typeof isi === "string" ? isi : JSON.stringify(isi) });
   return { status: res.status, headers: res.headers, isi: await res.json().catch(() => null) };
 }
+
+const semua = [];
+/** Satu HP atau laptop yang memakai sinkron, dengan cookie sendiri. `tanda` adalah penanda grupnya, seperti yang disimpan browser. */
+export function perangkat(alamatIp = ip()) {
+  let cookie = "";
+  let setelan = "";
+  const terima = (headers) => {
+    setelan = headers.getSetCookie().join("; ");
+    const nilai = /sinkron=([^;]*)/.exec(setelan);
+    if (nilai) cookie = nilai[1] && `sinkron=${nilai[1]}`;
+  };
+  const minta = async (alamat, isi, opsi = {}) => {
+    const jawaban = await kirim(alamat, isi, { cookie, "x-forwarded-for": alamatIp, ...opsi });
+    terima(jawaban.headers);
+    if (jawaban.isi?.group) alat.tanda = jawaban.isi.group;
+    return jawaban;
+  };
+  const alat = {
+    tanda: undefined, ip: alamatIp, minta, terima,
+    buatKode: () => minta("/api/sync/pair", { g: alat.tanda }), sambung: (code) => minta("/api/sync/join", { code }), grup: () => minta("/api/sync", undefined, { method: "GET" }),
+    sinkron: (v = 0, f = [], s = []) => minta("/api/sync", { v, g: alat.tanda, f, s }), putus: () => minta("/api/sync", undefined, { method: "DELETE" }),
+    get cookie() { return cookie; }, set cookie(isi) { cookie = isi; }, get setelan() { return setelan; },
+  };
+  semua.push(alat);
+  return alat;
+}
+export const putuskanSemua = () => Promise.all(semua.filter((p) => p.cookie).map((p) => p.putus()));
+
+/** Alamat kembali dari Google setelah pengguna memilih akun `sub` di alamat masuk `tujuan`. `isi` mengubah token yang nanti diberikan. */
+export function kembaliDariGoogle(tujuan, sub, isi = {}) {
+  const minta = new URL(tujuan).searchParams;
+  const kode = Buffer.from(JSON.stringify({ sub, tantangan: minta.get("code_challenge"), kembali: minta.get("redirect_uri"), ...isi })).toString("base64url");
+  return `${minta.get("redirect_uri")}?${new URLSearchParams({ state: minta.get("state"), code: kode })}`;
+}
+
+/** Melihat dan mengubah isi grup sinkron langsung di database. */
+export function isiGrup(kunci) {
+  const nama = `sinkron:${createHash("sha256").update(kunci).digest("hex")}`;
+  return { tulis: (...isi) => redis(["HSET", nama, ...isi]), baca: (isi) => redis(["HGET", nama, isi]), umur: () => redis(["TTL", nama]), batasi: (detik) => redis(["EXPIRE", nama, detik]), hapus: () => redis(["DEL", nama]) };
+}
+export const grupAkun = (sub) => isiGrup(createHmac("sha256", RAHASIA.kunciAkun).update(`akun:${sub}`).digest("base64url"));
 
 /** Pilihan di halaman Malam ini, Serial, atau asisten, dibaca dari data yang dikirim ke browser. */
 export function pilihan({ html }) {

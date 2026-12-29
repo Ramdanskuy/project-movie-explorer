@@ -1,8 +1,8 @@
 # Arsitektur Movie Explorer
 
-Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google** yang baru selesai fondasinya (tahap 1). Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
+Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google**. Masuk dan keluar sudah ada di kode (tahap 2), tetapi belum dinyalakan di situs publik. Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
 
-Terakhir dicocokkan dengan kode: 28 Desember 2026.
+Terakhir dicocokkan dengan kode: 29 Desember 2026.
 
 ## Gambaran umum
 
@@ -12,7 +12,7 @@ flowchart LR
   N --> T["TMDB<br/>data film dan serial"]
   N --> G["Gemini<br/>asisten, pakai kode"]
   N --> R[("Upstash Redis<br/>nonton bareng dan sinkron")]
-  N -. rencana .-> A["Google<br/>masuk dengan akun"]
+  N -. belum dinyalakan .-> A["Google<br/>masuk dengan akun"]
 ```
 
 Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya menyimpan salinan kalau pengguna memilih sinkron. Jadi aplikasi tetap bisa dipakai tanpa akun, dan tetap berjalan saat database mati.
@@ -26,6 +26,7 @@ Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya me
 | Watchlist, nilai, catatan tontonan | `localStorage` di browser | Sampai dihapus pengguna atau browser |
 | Judul yang dilewati, disukai, dan layanan | Cookie, dibaca server saat memilih film | 365 hari, diperpanjang tiap kunjungan |
 | Salinan sinkron | Redis, `sinkron:<sidik kunci>` | 180 hari sejak terakhir disinkronkan |
+| Penanda akun yang terakhir dipakai | `localStorage` di browser | Sampai pengguna keluar dan menghapus daftarnya dari perangkat |
 | Kode sambung | Redis, `sinkron-kode:<sidik kode>` | 10 menit, sekali pakai |
 | Ruang nonton bareng | Redis, `bareng:<kode>` | 24 jam |
 | Hitungan batas percobaan | Redis, memakai sidik alamat IP | 10 menit sampai 1 jam |
@@ -37,12 +38,13 @@ Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya me
 - Kunci grup (acak, 32 byte) hanya ada di cookie `sinkron` yang tidak bisa dibaca JavaScript. Database menyimpan sidiknya saja, kecuali selama 10 menit saat kode sambung berlaku.
 - Kunci saja tidak cukup untuk membaca data. Perangkatnya juga harus terdaftar di grup itu.
 - Browser mengirim perubahan sejak versi terakhir. Untuk setiap judul, perubahan terbaru yang menang.
+- Setiap kiriman menyebut penanda grupnya. Kalau tidak cocok, misalnya dari tab lama setelah masuk dengan akun, kirimannya ditolak supaya daftarnya tidak masuk ke akun yang salah.
 - Batas: 10 perangkat dan 5.000 catatan per grup.
 
 ### Pengaman
 
 - Semua isi dari browser disaring dan hanya bentuk yang dikenal yang disimpan.
-- Per alamat IP: 20 kode sambung per jam, 10 percobaan kode per 10 menit, 20 ruang per jam.
+- Per alamat IP: 20 kode sambung per jam, 10 percobaan kode per 10 menit, 100 kali masuk dengan akun per 10 menit (longgar, karena satu Wi-Fi bisa berbagi satu alamat IP), 20 ruang per jam.
 - Semua cookie dari server `SameSite=Lax`, dan sinkron hanya menerima JSON, jadi situs lain tidak bisa mengubah data atas nama pengguna.
 - Kunci layanan hanya ada di server, lewat environment variable.
 
@@ -90,6 +92,8 @@ sequenceDiagram
   S->>S: periksa iss, aud, exp, lalu hitung kunci grup
   S->>R: daftarkan perangkat di grup akun
   S->>B: cookie "sinkron", alihkan ke watchlist
+  B->>S: GET /api/sync, membaca penanda grup
+  B->>B: bertanya dulu bila daftarnya milik akun lain
   B->>S: POST /api/sync, daftar digabung
 ```
 
@@ -106,36 +110,36 @@ sequenceDiagram
 | Baru pertama kali masuk di perangkat ini | Daftar di perangkat digabung dengan daftar akun |
 | Masuk lagi dengan akun yang sama | Digabung |
 | Masuk dengan akun lain dari sebelumnya | Ditanya dulu: gabungkan, atau ganti dengan daftar akun ini |
-| Keluar | Dipilih: simpan daftar di perangkat ini, atau hapus juga dari sini |
+| Keluar | Dipilih: simpan daftar di perangkat ini, atau hapus juga dari sini. Penghapusan dibatalkan bila masih ada perubahan yang belum sampai ke akun |
 
-Baris ketiga dan keempat mencegah daftar seseorang masuk ke akun orang lain di laptop yang dipakai bersama. Untuk mengenalinya, browser menyimpan penanda pendek yang tidak bisa dipakai untuk masuk.
+Baris ketiga dan keempat mencegah daftar seseorang masuk ke akun orang lain di laptop yang dipakai bersama. Untuk mengenalinya, browser menyimpan penanda pendek yang tidak bisa dipakai untuk masuk. Selama pengguna belum menjawab, tidak ada yang dikirim ke akun itu.
 
 ### Masa simpan dan perangkat
 
 - Grup akun ditandai field `a` dan tidak punya masa kedaluwarsa. Grup kode sambung tetap 180 hari.
 - `d:<id>` diperbarui paling banyak sekali sehari. Perangkat ke-11 menggantikan yang paling lama tidak dipakai. Grup kode sambung tetap menolaknya.
-- Tersedia "Keluarkan semua perangkat lain", untuk HP yang hilang.
+- Tahap 3: "Keluarkan semua perangkat lain", untuk HP yang hilang.
 - Cookie kedaluwarsa setelah 180 hari tidak dibuka. Pengguna cukup masuk lagi.
 
-### Hapus akun
+### Hapus akun (tahap 3)
 
 Menghapus hash grup beserta semua perangkatnya, setelah konfirmasi. Perangkat lain berhenti tersinkron pada kunjungan berikutnya, dan daftar di perangkat masing-masing tetap ada. Data masih ada di cadangan sampai masa simpan cadangannya habis; ini harus ditulis di halaman privasi.
 
 ### Fondasi di kode sinkron (selesai)
 
-`src/lib/sync-server.ts` sudah mengenali grup akun lewat field `a`. Belum ada yang membuat field itu; itu bagian tahap 2.
+`src/lib/sync-server.ts` mengenali grup akun lewat field `a`, yang dibuat `joinAccount` saat perangkat pertama masuk.
 
 1. `exchange` hanya mengembalikan field `f:` dan `s:`, jadi field lain tidak merusak sinkron.
 2. `exchange` tidak memasang masa kedaluwarsa pada grup akun.
 3. `leaveGroup` tidak menghapus grup akun. Tanpa ini, keluar dari satu-satunya perangkat berarti kehilangan semua data.
-4. `joinGroup` mengeluarkan perangkat terlama dari grup akun yang penuh.
+4. `addDevice` mengeluarkan perangkat terlama dari grup akun yang penuh.
 
 ### Environment variable baru
 
 | Nama | Isi |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Dari Google Cloud Console |
-| `ACCOUNT_KEY` | 32 byte acak, dibuat sekali |
+| `ACCOUNT_KEY` | 32 byte acak, dibuat sekali. Yang lebih pendek dari 32 karakter ditolak |
 
 Tanpa ketiganya, tombol masuk tidak ditampilkan, seperti fitur opsional lainnya. Laptop dan situs publik memakai nilai yang berbeda.
 
@@ -156,7 +160,7 @@ Tanpa ketiganya, tombol masuk tidak ditampilkan, seperti fitur opsional lainnya.
 Setiap tahap diuji dan bisa tayang sendiri.
 
 1. **Fondasi (selesai):** empat perubahan sinkron di atas, tanpa mengubah tampilan.
-2. **Masuk dan keluar:** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini.
+2. **Masuk dan keluar (kode selesai):** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini. Sisanya: membuat kredensial, mencoba dengan akun Google sungguhan di laptop, lalu menyalakannya di situs publik.
 3. **Kendali pengguna:** keluarkan perangkat lain, hapus akun, dan halaman privasi dua bahasa.
 4. **Siap untuk umum:** cadangan database, pemantauan galat, dan nonton bareng yang lebih hemat.
 

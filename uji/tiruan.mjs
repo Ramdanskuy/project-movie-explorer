@@ -1,8 +1,9 @@
 /**
  * Dimuat ke dalam Next.js sebelum aplikasi jalan (lihat jalankan.mjs) dan menggantikan semua layanan luar:
- * TMDB dan Gemini dijawab dari data karangan, sedangkan perintah database diteruskan ke Redis di REDIS_URL.
+ * TMDB, Gemini, dan Google dijawab dari data karangan, sedangkan perintah database diteruskan ke Redis di REDIS_URL.
  * Alamat lain ditolak, supaya uji tidak pernah menyentuh layanan asli.
  */
+import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { cariFilm, cariSerial, FILM, ORANG, RAHASIA, RUANG_RUSAK, SERIAL } from "./data.mjs";
 import { redis } from "./redis.mjs";
@@ -15,6 +16,7 @@ globalThis.fetch = async (masukan, init) => {
   const kepala = new Headers(init?.headers);
   if (url.hostname === "api.themoviedb.org") return kepala.get("authorization") === `Bearer ${RAHASIA.tmdb}` ? tmdb(url) : jawab({}, 401);
   if (url.hostname === "generativelanguage.googleapis.com") return gemini(url, kepala, JSON.parse(init.body));
+  if (url.href === "https://oauth2.googleapis.com/token") return google(new URLSearchParams(init.body));
   if (url.hostname === "redis.uji") return kepala.get("authorization") === `Bearer ${RAHASIA.redis}` ? database(JSON.parse(init.body)) : jawab({ error: "WRONGPASS" }, 401);
   if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return asli(masukan, init);
   throw new Error(`Uji mencoba menghubungi ${url.hostname}`);
@@ -142,6 +144,18 @@ function gemini(url, kepala, { contents }) {
   if (wish.includes("gagalpilih")) return jawab({}, 429);
   if (wish.includes("ngawur")) return kirim({ picks: [{ no: 999, reason: "karangan" }, { no: "x", reason: "y" }, { no: -3, reason: "z" }, { no: 1, reason: "<img src=x onerror=alert(1)>" }, { no: 1, reason: "dobel" }] });
   return kirim({ picks: films.slice(0, 3).map(({ no }) => ({ no, reason: `Alasan nomor ${no}.` })) });
+}
+
+// ---------- Google ----------
+
+/** Kode masuk dibuat uji dengan `kodeGoogle`: isinya akun yang dipilih dan permintaan aslinya, yang dicocokkan di sini seperti di Google. */
+function google(isi) {
+  const { sub, tantangan, kembali, ...lain } = JSON.parse(Buffer.from(isi.get("code"), "base64url").toString());
+  const sah = isi.get("client_id") === RAHASIA.googleId && isi.get("client_secret") === RAHASIA.googleRahasia && isi.get("grant_type") === "authorization_code" &&
+    isi.get("redirect_uri") === kembali && createHash("sha256").update(isi.get("code_verifier")).digest("base64url") === tantangan;
+  if (!sah) return jawab({ error: "invalid_grant" }, 400);
+  const token = { iss: "https://accounts.google.com", aud: RAHASIA.googleId, exp: Math.floor(Date.now() / 1000) + 3600, sub, ...lain };
+  return jawab({ id_token: ["{}", JSON.stringify(token), "tanda"].map((x) => Buffer.from(x).toString("base64url")).join(".") });
 }
 
 // ---------- Redis ----------

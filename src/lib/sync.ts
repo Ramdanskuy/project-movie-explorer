@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { seriesStore } from "./my-series";
-import { CLOCK_SLACK, MAX_BATCH, type SyncReply } from "./sync-items";
-import { FRESH, readSync, subscribeSync, writeSync, type SyncState } from "./sync-state";
+import { CLOCK_SLACK, MAX_BATCH, type Group, type SyncReply } from "./sync-items";
+import { FRESH, readAccount, readSync, subscribeSync, writeAccount, writeSync, type SyncState } from "./sync-state";
 import { filmStore } from "./watchlist";
 
 const DELAY = 1500;
@@ -46,12 +46,16 @@ export async function syncNow(keepalive = false) {
       const s = all.s.slice(0, MAX_BATCH);
       more = all.f.length > f.length || all.s.length > s.length;
 
-      const res = await post("/api/sync", { v: state.v, f, s }, keepalive);
-      if (res.status === 404) return forget(); // Grupnya sudah terhapus; daftar di perangkat ini tetap ada.
+      const res = await post("/api/sync", { v: state.v, g: state.group, f, s }, keepalive);
+      const moved = () => readSync()?.group !== state.group; // Pindah grup saat menunggu jawaban: mulai lagi dengan grup yang baru.
+      // Grupnya sudah terhapus, atau tab lain masuk dengan akun. Daftar di perangkat ini tetap ada.
+      if (res.status === 404 || res.status === 409) return moved() ? schedule(0) : forget();
       if (!res.ok) throw new Error(String(res.status));
       const reply = (await res.json()) as SyncReply;
       const latest = readSync();
       if (!latest) return; // Diputuskan saat menunggu jawaban.
+      if (moved()) return schedule(0);
+      if (reply.account) writeAccount(reply.group);
 
       filmStore.settle(reply.now);
       seriesStore.settle(reply.now);
@@ -64,7 +68,7 @@ export async function syncNow(keepalive = false) {
       for (const i of s) known[`s${i.id}`] = settled(i.at);
       for (const i of reply.f) known[`f${i.id}`] = i.at;
       for (const i of reply.s) known[`s${i.id}`] = i.at;
-      writeSync({ v: reply.v, known, devices: reply.devices, skew: reply.now - Date.now(), last: Date.now() });
+      writeSync({ v: reply.v, known, devices: reply.devices, group: reply.group, account: reply.account, skew: reply.now - Date.now(), last: Date.now() });
     }
     if (hasChanges()) schedule();
   } catch {
@@ -87,8 +91,9 @@ function forget() {
   seriesStore.clearGone();
 }
 
-function begin(now: number) {
-  writeSync({ ...FRESH, skew: now - Date.now() });
+function begin(now: number, group: string, account = false) {
+  writeSync({ ...FRESH, group, account, skew: now - Date.now() });
+  if (account) writeAccount(group);
   filmStore.settle(now);
   seriesStore.settle(now);
   return syncNow();
@@ -100,10 +105,10 @@ const reason = (status: number): SyncError => (status === 404 ? "wrong" : status
 /** Membuat kode sambung. Perangkat ini langsung ikut tersambung. */
 export async function openCode(): Promise<{ code: string; seconds: number } | SyncError> {
   try {
-    const res = await post("/api/sync/pair", {});
+    const res = await post("/api/sync/pair", { g: readSync()?.group });
     if (!res.ok) return reason(res.status);
-    const { code, seconds, created, now } = (await res.json()) as { code: string; seconds: number; created: boolean; now: number };
-    if (created || !readSync()) await begin(now);
+    const { code, seconds, created, group, now } = (await res.json()) as { code: string; seconds: number; created: boolean; group: string; now: number };
+    if (created || !readSync()) await begin(now, group);
     return { code, seconds };
   } catch {
     return "failed";
@@ -114,11 +119,52 @@ export async function joinWith(code: string): Promise<SyncError | null> {
   try {
     const res = await post("/api/sync/join", { code });
     if (!res.ok) return reason(res.status);
-    await begin(((await res.json()) as { now: number }).now);
+    const { now, group } = (await res.json()) as { now: number; group: string };
+    await begin(now, group);
     return null;
   } catch {
     return "failed";
   }
+}
+
+/**
+ * Menyelesaikan masuk dengan Google, setelah browser kembali dari sana.
+ * Mengembalikan "ask" bila daftar di perangkat ini berasal dari akun lain dan pengguna belum memilih.
+ */
+export async function enterAccount(choice?: "merge" | "replace"): Promise<SyncError | "ask" | null> {
+  try {
+    const res = await fetch("/api/sync");
+    if (!res.ok) return "failed";
+    const { group, account, now } = (await res.json()) as Group & { now: number };
+    const before = readAccount();
+    const filled = filmStore.read().length + seriesStore.read().length > 0;
+    if (!choice && filled && before && before !== group) {
+      forget(); // Tidak ada yang dikirim sampai pengguna memilih.
+      return "ask";
+    }
+    if (choice === "replace") clearLists();
+    await begin(now, group, account);
+    return null;
+  } catch {
+    return "failed";
+  }
+}
+
+function clearLists() {
+  filmStore.clear();
+  seriesStore.clear();
+}
+
+/** Keluar dan mengosongkan perangkat ini. Dibatalkan bila masih ada perubahan yang belum sampai ke akun. */
+export async function leaveAndClear(): Promise<SyncError | null> {
+  await syncNow();
+  const state = readSync();
+  if (!state || state.failed || hasChanges()) return "failed";
+  const failure = await disconnect();
+  if (failure) return failure;
+  clearLists();
+  writeAccount(null);
+  return null;
 }
 
 /** Berhenti menyamakan perangkat ini. Daftarnya tetap ada di sini. */

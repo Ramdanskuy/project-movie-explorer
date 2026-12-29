@@ -1,6 +1,6 @@
 import { callerIp, databaseReady } from "@/lib/redis";
 import { bad, failed, json, readJson } from "@/lib/sync-http";
-import { allowed, joinGroup, leaveGroup, readMember, writeMember } from "@/lib/sync-server";
+import { allowed, groupMark, joinGroup, leaveGroup, readMember, writeMember } from "@/lib/sync-server";
 
 export async function POST(request: Request) {
   const body = await readJson(request);
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const before = await readMember();
     await writeMember(member);
     if (before) await leaveGroup(before).catch(() => {}); // Sisa sambungan lama; tidak boleh menggagalkan yang baru.
-    return json({ now: Date.now() });
+    return json({ group: groupMark(member), now: Date.now() });
   } catch (error) {
     return failed(error);
   }

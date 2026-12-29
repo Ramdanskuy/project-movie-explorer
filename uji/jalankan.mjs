@@ -23,6 +23,7 @@ const env = {
   ...process.env,
   TMDB_TOKEN: RAHASIA.tmdb, GEMINI_API_KEY: RAHASIA.gemini, ASK_CODE: RAHASIA.kode,
   KV_REST_API_URL: adaRedis ? "http://redis.uji" : "", KV_REST_API_TOKEN: adaRedis ? RAHASIA.redis : "",
+  GOOGLE_CLIENT_ID: RAHASIA.googleId, GOOGLE_CLIENT_SECRET: RAHASIA.googleRahasia, ACCOUNT_KEY: RAHASIA.kunciAkun,
   NEXT_TELEMETRY_DISABLED: "1", UJI_LOG_AI: logAi, UJI_URL: `http://localhost:${port}`,
 };
 const denganTiruan = { ...env, NODE_OPTIONS: `--import=${new URL("./tiruan.mjs", import.meta.url)}` };

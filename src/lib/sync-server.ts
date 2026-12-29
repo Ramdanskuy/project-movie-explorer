@@ -5,7 +5,7 @@ import { AHEAD } from "./episodes";
 import { isDay, isMonth, MAX_MONTHS, type MonthLog } from "./log";
 import type { Following } from "./my-series";
 import { digest, isCode, makeCode, redis } from "./redis";
-import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, TASTES, type Item, type SyncReply, type Taste } from "./sync-items";
+import { CLOCK_SLACK, MAX_BATCH, order, ORDER_LENGTH, rankFilm, rankSeries, TASTES, type Group, type Item, type SyncReply, type Taste } from "./sync-items";
 import type { Entry } from "./watchlist";
 
 /**
@@ -25,6 +25,7 @@ const VERSION_LENGTH = 10;
 type Member = { secret: string; device: string };
 const groupKey = (secret: string) => `sinkron:${digest(secret)}`;
 const codeKey = (code: string) => `sinkron-kode:${digest(code)}`;
+export const groupMark = ({ secret }: Member) => digest(`penanda:${secret}`).slice(0, 12);
 
 export async function readMember(): Promise<Member | null> {
   const [, secret, device] = /^([\w-]{43})\.([0-9a-f]{12})$/.exec((await cookies()).get(COOKIE)?.value ?? "") ?? [];
@@ -48,41 +49,48 @@ export async function allowed(action: string, ip: string, times: number, seconds
   return Number(await redis("EVAL", script, 1, `sinkron-batas:${action}:${digest(ip).slice(0, 24)}`, seconds)) <= times;
 }
 
-/** Membuat kode sambung untuk grup perangkat ini, atau membuat grup baru bila belum ada. */
-export async function openPairing(member: Member | null) {
+/**
+ * Membuat kode sambung untuk grup perangkat ini, atau membuat grup baru bila belum ada.
+ * Grup akun hanya dipakai bila browser menyebut penandanya, supaya daftarnya tidak masuk ke akun yang belum disetujui di perangkat ini.
+ */
+export async function openPairing(member: Member | null, mark: unknown) {
   const code = makeCode();
   const script = `
     if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
       if ARGV[4] == '0' then return 0 end
       redis.call('HSET', KEYS[1], 'v', 0, ARGV[1], ARGV[6])
       redis.call('EXPIRE', KEYS[1], ARGV[5])
+    elseif ARGV[7] == '0' and redis.call('HEXISTS', KEYS[1], 'a') == 1 then return 0
     end
     redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
     return 1`;
   const open = (who: Member, create: boolean) =>
-    redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS, unixNow());
+    redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS, unixNow(), create || groupMark(who) === mark ? 1 : 0);
   if (member && Number(await open(member, false)) === 1) return { code, member, created: false };
   const fresh = { secret: randomBytes(32).toString("base64url"), device: newDevice() };
   await open(fresh, true);
+  if (member) await leaveGroup(member).catch(() => {});
   return { code, member: fresh, created: true };
 }
 
 /**
- * Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa.
+ * Mendaftarkan perangkat baru. Mengembalikan null bila grupnya sudah tidak ada; grup akun dibuat bila belum ada.
  * Grup yang penuh menolak perangkat baru, kecuali grup akun: di sana perangkat yang paling lama tidak dipakai dikeluarkan.
  */
-export async function joinGroup(code: string): Promise<Member | "full" | null> {
-  if (!isCode(code)) return null;
-  const secret = await redis("GETDEL", codeKey(code));
-  if (typeof secret !== "string") return null;
+async function addDevice(secret: string, toAccount: boolean): Promise<Member | "full" | null> {
   const member = { secret, device: newDevice() };
   const script = `
+    if ARGV[4] == '1' then
+      redis.call('HSETNX', KEYS[1], 'v', 0)
+      redis.call('HSET', KEYS[1], 'a', 1)
+      redis.call('PERSIST', KEYS[1])
+    end
     local all, devices, account = redis.call('HGETALL', KEYS[1]), {}, false
     for i = 1, #all, 2 do
       if string.sub(all[i], 1, 2) == 'd:' then devices[#devices + 1] = {all[i], tonumber(all[i + 1])}
       elseif all[i] == 'a' then account = true end
     end
-    if #devices == 0 then return 0 end
+    if #devices == 0 and ARGV[4] == '0' then return 0 end
     local extra = #devices - tonumber(ARGV[2]) + 1
     if extra > 0 then
       if not account then return 2 end
@@ -91,8 +99,23 @@ export async function joinGroup(code: string): Promise<Member | "full" | null> {
     end
     redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
     return 1`;
-  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES, unixNow()));
+  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES, unixNow(), toAccount ? 1 : 0));
   return joined === 1 ? member : joined === 2 ? "full" : null;
+}
+
+/** Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa. */
+export async function joinGroup(code: string) {
+  const secret = isCode(code) ? await redis("GETDEL", codeKey(code)) : null;
+  return typeof secret === "string" ? addDevice(secret, false) : null;
+}
+
+/** Grup akun tidak pernah penuh, jadi perangkatnya selalu diterima. */
+export const joinAccount = async (secret: string) => (await addDevice(secret, true)) as Member;
+
+/** Grup perangkat ini, atau null bila tidak lagi terdaftar. */
+export async function readGroup(member: Member): Promise<Group | null> {
+  const [device, account] = (await redis("HMGET", groupKey(member.secret), `d:${member.device}`, "a")) as (string | null)[];
+  return device ? { group: groupMark(member), account: Boolean(account) } : null;
 }
 
 /** Perangkat terakhir yang keluar ikut menghapus salinan di server, kecuali salinan milik akun. */
@@ -166,9 +189,15 @@ function readItems<T>(list: unknown, now: number, read: (id: number, data: Loose
 
 /**
  * Menyimpan perubahan perangkat ini dan mengambil perubahan sejak versi `since`, dalam satu skrip.
- * Setiap catatan hanya ditimpa oleh yang lebih baru. Mengembalikan null bila perangkat ini tidak lagi terdaftar.
+ * Setiap catatan hanya ditimpa oleh yang lebih baru. Mengembalikan null bila perangkat ini tidak lagi terdaftar,
+ * atau "other" bila browser mengira masih di grup lain, misalnya tab lama setelah masuk dengan akun: tidak ada yang disimpan.
  */
-export async function exchange({ secret, device }: Member, body: Loose, now: number): Promise<SyncReply | null> {
+export async function exchange(member: Member, body: Loose, now: number): Promise<SyncReply | "other" | null> {
+  const { secret, device } = member;
+  const group = groupMark(member);
+  // Versi aplikasi sebelum ada akun belum mengirim penanda; itu hanya diterima di grup kode sambung.
+  const marked = body.g !== undefined;
+  if (marked && body.g !== group) return "other";
   const films = readItems(body.f, now, readFilm);
   const series = readItems(body.s, now, readSeries);
   const records = [
@@ -178,12 +207,14 @@ export async function exchange({ secret, device }: Member, body: Loose, now: num
   const script = `
     local used = redis.call('HGET', KEYS[1], ARGV[1])
     if not used then return {} end
+    local account = redis.call('HEXISTS', KEYS[1], 'a')
+    if account == 1 and ARGV[6] == '0' then return {-1} end
     if tonumber(ARGV[5]) - tonumber(used) >= ${DAY_SECONDS} then redis.call('HSET', KEYS[1], ARGV[1], ARGV[5]) end
     local since, limit = tonumber(ARGV[2]), tonumber(ARGV[4])
     local v = tonumber(redis.call('HGET', KEYS[1], 'v')) or 0
     if since > v then since = 0 end
     local size, stored = redis.call('HLEN', KEYS[1]), {}
-    for i = 6, #ARGV, 3 do
+    for i = 7, #ARGV, 3 do
       local old = redis.call('HGET', KEYS[1], ARGV[i])
       if (not old and size < limit) or (old and ARGV[i + 1] > string.sub(old, 1, ${ORDER_LENGTH})) then
         if not old then size = size + 1 end
@@ -192,7 +223,7 @@ export async function exchange({ secret, device }: Member, body: Loose, now: num
       end
     end
     if next(stored) then v = redis.call('HINCRBY', KEYS[1], 'v', 1) end
-    if redis.call('HEXISTS', KEYS[1], 'a') == 0 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
+    if account == 0 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
     local all, out, devices = redis.call('HGETALL', KEYS[1]), {}, 0
     for i = 1, #all, 2 do
       local kind = string.sub(all[i], 1, 2)
@@ -202,12 +233,13 @@ export async function exchange({ secret, device }: Member, body: Loose, now: num
         out[#out + 1] = all[i + 1]
       end
     end
-    return {v, devices, out}`;
+    return {v, devices, out, account}`;
   const since = count(body.v, 1e9) ?? 0;
-  const reply = await redis("EVAL", script, 1, groupKey(secret), `d:${device}`, since, GROUP_SECONDS, MAX_RECORDS, Math.floor(now / 1000), ...records);
+  const reply = await redis("EVAL", script, 1, groupKey(secret), `d:${device}`, since, GROUP_SECONDS, MAX_RECORDS, Math.floor(now / 1000), marked ? 1 : 0, ...records);
   if (!Array.isArray(reply) || reply.length === 0) return null;
+  if (reply.length === 1) return "other";
 
-  const result: SyncReply = { v: Number(reply[0]), devices: Number(reply[1]), now, f: [], s: [] };
+  const result: SyncReply = { v: Number(reply[0]), devices: Number(reply[1]), group, account: reply[3] === 1, now, f: [], s: [] };
   const rows = reply[2] as string[];
   for (let i = 0; i < rows.length; i += 2) {
     const item = { id: Number(rows[i].slice(2)), at: Number(rows[i + 1].slice(0, 15)), data: JSON.parse(rows[i + 1].slice(ORDER_LENGTH + VERSION_LENGTH)) };

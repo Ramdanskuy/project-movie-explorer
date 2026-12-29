@@ -4,8 +4,12 @@ import type { Entry } from "./watchlist";
 /** Satu catatan yang dikirim antarperangkat. `data` null berarti catatannya dihapus. */
 export type Item<T> = { id: number; at: number; data: T | null };
 export type Kind = "f" | "s";
+/** Awal masuk dengan Google. Di bawah /api/sync, karena cookie sinkron hanya dikirim ke sana. */
+export const LOGIN_PATH = "/api/sync/google";
 export type Batch = { f: Item<Entry>[]; s: Item<Following>[] };
-export type SyncReply = Batch & { v: number; devices: number; now: number };
+/** `group` adalah penanda grup perangkat. Dengan itu browser tahu daftarnya sedang disamakan dengan siapa, tetapi tidak bisa dipakai untuk masuk. */
+export type Group = { group: string; account: boolean };
+export type SyncReply = Batch & Group & { v: number; devices: number; now: number };
 
 /** Penilaian film yang sudah ditonton. */
 export const TASTES = ["suka", "biasa", "kurang"] as const;

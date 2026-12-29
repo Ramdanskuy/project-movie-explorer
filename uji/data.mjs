@@ -1,5 +1,5 @@
 /** Film, serial, dan orang karangan untuk uji. Tanggalnya mengikuti hari ini, sisanya selalu sama. */
-export const RAHASIA = { tmdb: "token-tmdb-tiruan", gemini: "kunci-gemini-tiruan", kode: "kode-uji-asisten", redis: "token-redis-tiruan" };
+export const RAHASIA = { tmdb: "token-tmdb-tiruan", gemini: "kunci-gemini-tiruan", kode: "kode-uji-asisten", redis: "token-redis-tiruan", googleId: "id-google-tiruan", googleRahasia: "rahasia-google-tiruan", kunciAkun: "kunci-akun-tiruan-untuk-uji-saja-123" };
 /** Ruang yang selalu dijawab galat oleh database tiruan. */
 export const RUANG_RUSAK = "matimati";
 

@@ -27,6 +27,7 @@ Bingung mau nonton apa malam ini? Pilih waktu yang kamu punya, suasana, dan laya
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
 - **Catatan tontonan:** film dan episode yang ditonton tiap bulan, total jam, dan genre terbanyak.
 - **Sinkron HP dan laptop** (opsional): buat kode di satu perangkat, masukkan di perangkat lain. Tanpa akun.
+- **Masuk dengan Google** (opsional): daftar tetap ada walaupun ganti perangkat. Hanya meminta nomor akun, tanpa nama dan email.
 
 ### Bareng teman dan AI
 
@@ -42,7 +43,7 @@ Aplikasi tersedia dalam bahasa Indonesia dan Inggris, punya tema terang dan gela
 | Aplikasi | Next.js 16, React 19, TypeScript |
 | Tampilan | Tailwind CSS 4, ikon Lucide |
 | Data film | TMDB API, data streaming dari JustWatch |
-| Fitur opsional | Gemini API (asisten), Upstash Redis (nonton bareng dan sinkron) |
+| Fitur opsional | Gemini API (asisten), Upstash Redis (nonton bareng dan sinkron), Google (masuk) |
 | Uji dan deploy | GitHub Actions, Vercel |
 
 ## Menjalankan di komputer sendiri
@@ -81,12 +82,22 @@ Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapu
 
 Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu perintah per bulan (satu layar yang terbuka memakai sekitar 900 per jam), dan database yang tidak dipakai sekitar 30 hari [dihapus oleh Upstash](https://upstash.com/docs/redis/help/faq).
 
+### Masuk dengan Google
+
+Butuh database di atas. Tanpa ketiga nilai di bawah, tombolnya tidak tampil.
+
+1. Di [Google Cloud Console](https://console.cloud.google.com/auth/clients), buat OAuth client jenis **Web application**. Isi *Authorized redirect URI* dengan alamat aplikasi ditambah `/api/sync/google/selesai`, misalnya `http://localhost:3000/api/sync/google/selesai`.
+2. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dari sana.
+3. Isi `ACCOUNT_KEY` dengan teks acak minimal 32 karakter, lalu simpan salinannya. Bila hilang atau diganti, semua akun terputus dari datanya.
+
+Pakai client dan `ACCOUNT_KEY` yang berbeda untuk laptop dan situs publik.
+
 ## Uji otomatis
 
 Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, build, lalu semua fitur. Hasilnya ada di tab **Actions**, dan GitHub mengirim email bila gagal. Di laptop: `npm test` (Node.js 22 atau lebih baru).
 
-- Tidak butuh kunci apa pun. TMDB dan Gemini diganti data karangan di folder `uji`, jadi perubahan di TMDB atau Gemini sendiri tidak terdeteksi.
-- Nonton bareng dan sinkron diuji dengan Redis sungguhan. Di laptop keduanya dilewati, kecuali `REDIS_URL` diisi alamat Redis khusus uji.
+- Tidak butuh kunci apa pun. TMDB, Gemini, dan Google diganti data karangan di folder `uji`, jadi perubahan di layanan itu sendiri tidak terdeteksi.
+- Nonton bareng, sinkron, dan masuk dengan Google diuji dengan Redis sungguhan. Di laptop ketiganya dilewati, kecuali `REDIS_URL` diisi alamat Redis khusus uji.
 - Tampilannya diperiksa di Chrome sungguhan: setiap halaman dalam dua bahasa dan 16 lebar layar, dari HP kecil sampai layar lebar. Yang dicari: halaman yang bisa digeser ke samping, tulisan yang terpotong, dan header yang patah atau bertumpuk. Potret yang bermasalah ada di `uji/gambar`, dan di GitHub bisa diunduh di bagian **Artifacts**. Tanpa Chrome, uji ini dilewati di laptop; alamatnya bisa diisi lewat `CHROME_PATH`.
 - Uji catatan tontonan membaca TypeScript langsung, jadi `npm test` butuh Node.js 22.18 atau lebih baru.
 - `npm test` mengisi folder `.next` dengan data karangan. Jalankan `npm run build` lagi sebelum `npm start`.
@@ -111,6 +122,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/lib/redis.ts` | Akses ke Redis, dipakai nonton bareng dan sinkron |
 | `src/lib/store.ts` | Daftar di perangkat, lengkap dengan waktu ubah dan penggabungannya |
 | `src/lib/sync.ts` | Sinkron di browser: kapan mengirim dan menerima perubahan |
+| `src/lib/account.ts` | Masuk dengan Google dan kunci grup milik akun |
 | `src/lib/sync-server.ts` | Sinkron di server: kode sambung, grup perangkat, dan penyimpanan |
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |
@@ -118,7 +130,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `uji` | Uji otomatis, data karangan, dan tiruan layanan luar |
 | `.github/workflows/uji.yml` | Menjalankan uji di GitHub |
 | `PRODUCT.md`, `DESIGN.md` | Keputusan produk dan desain |
-| `docs/ARSITEKTUR.md` | Susunan sistem, tempat data disimpan, dan rancangan akun |
+| `docs/ARSITEKTUR.md` | Susunan sistem, tempat data disimpan, dan akun Google |
 
 ## Sumber data
 
