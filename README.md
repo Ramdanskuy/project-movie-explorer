@@ -27,7 +27,7 @@ Bingung mau nonton apa malam ini? Pilih waktu yang kamu punya, suasana, dan laya
 - **Watchlist:** film yang mau dan sudah ditonton, tersimpan di perangkat tanpa akun.
 - **Catatan tontonan:** film dan episode yang ditonton tiap bulan, total jam, dan genre terbanyak.
 - **Sinkron HP dan laptop** (opsional): buat kode di satu perangkat, masukkan di perangkat lain. Tanpa akun.
-- **Masuk dengan Google** (opsional): daftar tetap ada walaupun ganti perangkat. Hanya meminta nomor akun, tanpa nama dan email.
+- **Masuk dengan Google** (opsional): daftar tetap ada walaupun ganti perangkat. Hanya meminta nomor akun, tanpa nama dan email. Akunnya bisa dihapus dari halaman Watchlist.
 
 ### Bareng teman dan AI
 
@@ -90,7 +90,7 @@ Butuh database di atas. Tanpa ketiga nilai di bawah, tombolnya tidak tampil.
 2. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dari sana.
 3. Isi `ACCOUNT_KEY` dengan teks acak minimal 32 karakter, lalu simpan salinannya. Bila hilang atau diganti, semua akun terputus dari datanya.
 
-Pakai client dan `ACCOUNT_KEY` yang berbeda untuk laptop dan situs publik.
+Pakai proyek Google dan `ACCOUNT_KEY` yang berbeda untuk laptop dan situs publik. Untuk aplikasi yang dibuka ke umum, [Google mewajibkan](https://developers.google.com/identity/protocols/oauth2/policies) halaman depan, kebijakan privasi, dan ketentuan layanan di domain yang terverifikasi. Halamannya ada di `/id/privacy` dan `/id/terms`; sesuaikan isinya bila kamu menjalankan salinan sendiri.
 
 ## Uji otomatis
 
@@ -123,6 +123,7 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/lib/store.ts` | Daftar di perangkat, lengkap dengan waktu ubah dan penggabungannya |
 | `src/lib/sync.ts` | Sinkron di browser: kapan mengirim dan menerima perubahan |
 | `src/lib/account.ts` | Masuk dengan Google dan kunci grup milik akun |
+| `src/lib/legal.ts` | Isi kebijakan privasi dan ketentuan layanan |
 | `src/lib/sync-server.ts` | Sinkron di server: kode sambung, grup perangkat, dan penyimpanan |
 | `src/lib/cookies.ts` | Layanan yang diingat dan ID film yang dilewati, dibaca server |
 | `src/lib/query.ts` | Pembacaan dan pembuatan parameter URL |

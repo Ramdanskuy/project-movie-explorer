@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { GoogleButton } from "@/components/google-button";
 import { formatClock } from "@/lib/clock";
 import { t, type Lang } from "@/lib/i18n";
 import { primary, secondary } from "@/lib/styles";
-import { disconnect, enterAccount, joinWith, leaveAndClear, openCode, syncNow, useSync, type SyncError } from "@/lib/sync";
+import { deleteAccount, disconnect, enterAccount, evictOthers, joinWith, leaveAndClear, openCode, syncNow, useSync, type SyncError } from "@/lib/sync";
 
 type Open = { code: string; until: number; devices: number };
-type Task = "code" | "join" | "leave" | "enter";
+type Task = "code" | "join" | "leave" | "enter" | "others" | "delete";
+type Question = "other" | "leave" | "others" | "delete";
 const CHECK = 4000;
 
 /** `google` berarti masuk dengan akun Google sudah disiapkan di server. */
@@ -18,8 +20,8 @@ export function SyncPanel({ lang, google }: { lang: Lang; google: boolean }) {
   const state = useSync();
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState<Task | null>(null);
-  /** Pertanyaan yang sedang dijawab: daftar milik akun lain, atau nasib daftar saat keluar. */
-  const [ask, setAsk] = useState<"other" | "leave" | null>(null);
+  /** Pertanyaan yang sedang dijawab. "other": daftar di sini milik akun lain; "others": keluarkan perangkat lain. */
+  const [ask, setAsk] = useState<Question | null>(null);
   const section = useRef<HTMLElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
@@ -89,28 +91,33 @@ export function SyncPanel({ lang, google }: { lang: Lang; google: boolean }) {
   const button = (label: string, onClick: () => void, kind: Task, main = false) => (
     <button type="button" onClick={onClick} disabled={busy !== null} className={main ? primary : `${secondary} hover:bg-ink hover:text-ground`}><span className={wait(kind)}>{label}</span></button>
   );
+  const start = (question: Question) => { setDone(""); setError(null); setAsk(question); };
+  const small = (label: string, question: Question) => (
+    <button type="button" onClick={() => start(question)} disabled={busy !== null} className="min-h-11 font-semibold underline">{label}</button>
+  );
+  const stay = button(words.stay, () => { setError(null); setAsk(null); }, "leave");
+  const questions: Record<Question, [body: string, answers: React.ReactNode]> = {
+    other: [words.other, <>
+      {button(words.replace, () => enter("replace"), "enter", true)}
+      {button(words.merge, () => enter("merge"), "enter")}
+      {button(words.cancel, cancel, "leave")}
+    </>],
+    leave: [words.leaveBody, <>
+      {button(words.keep, leave, "leave", true)}
+      {button(words.clear, clear, "leave")}
+      {stay}
+    </>],
+    others: [words.othersBody, <>{button(words.others, () => run("others", evictOthers, words.othersDone), "others", true)}{stay}</>],
+    delete: [words.deleteBody, <>{button(words.delete, () => run("delete", deleteAccount, words.deleted), "delete", true)}{stay}</>],
+  };
 
   return (
     <section ref={section} aria-labelledby="sinkron" className="mx-4 mt-16 border-t border-line pt-8 sm:mx-8">
       <h2 id="sinkron" className="board text-3xl uppercase">{dict.title}</h2>
       {ask ? (
         <div className="mt-4">
-          <p className="max-w-[60ch] text-lg">{ask === "other" ? words.other : words.leaveBody}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            {ask === "other" ? (
-              <>
-                {button(words.replace, () => enter("replace"), "enter", true)}
-                {button(words.merge, () => enter("merge"), "enter")}
-                {button(words.cancel, cancel, "leave")}
-              </>
-            ) : (
-              <>
-                {button(words.keep, leave, "leave", true)}
-                {button(words.clear, clear, "leave")}
-                {button(words.stay, () => setAsk(null), "leave")}
-              </>
-            )}
-          </div>
+          <p className="max-w-[60ch] text-lg">{questions[ask][0]}</p>
+          <div className="mt-5 flex flex-wrap gap-3">{questions[ask][1]}</div>
         </div>
       ) : open && !joined ? (
         <div className="mt-4">
@@ -129,8 +136,14 @@ export function SyncPanel({ lang, google }: { lang: Lang; google: boolean }) {
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             {button(dict.add, showCode, "code", devices < 2 && !state.account)}
-            {state.account ? button(words.leave, () => { setDone(""); setAsk("leave"); }, "leave") : button(dict.leave, leave, "leave")}
+            {state.account ? button(words.leave, () => start("leave"), "leave") : button(dict.leave, leave, "leave")}
           </div>
+          {state.account && (
+            <div className="mt-4 flex flex-wrap gap-x-6">
+              {devices > 1 && small(words.others, "others")}
+              {small(words.delete, "delete")}
+            </div>
+          )}
           {google && !state.account && (
             <div className="mt-8">
               <p className="mb-3 max-w-[60ch]">{words.upgrade}</p>
@@ -161,7 +174,9 @@ export function SyncPanel({ lang, google }: { lang: Lang; google: boolean }) {
               </div>
             </form>
           </div>
-          <p className="mt-6 max-w-[70ch] text-sm text-muted">{google ? words.privacy : dict.privacy}</p>
+          <p className="mt-6 max-w-[70ch] text-sm text-muted">{google ? words.privacy : dict.privacy}{" "}
+            <Link href={`/${lang}/privacy`} className="font-semibold text-ink underline">{t(lang).legal.privacy}</Link>
+          </p>
         </>
       )}
       <p role="status" className="mt-4 font-semibold empty:hidden">{joined ? dict.joined : done}</p>

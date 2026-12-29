@@ -87,6 +87,48 @@ describe("masuk dengan Google", { skip: tanpaRedis, concurrency: true }, () => {
     assert.equal(await grupAkun(sub).baca("a"), null);
   });
 
+  test("perangkat lain dikeluarkan, dan kode sambungnya ikut mati", async () => {
+    const sub = akunBaru();
+    const [a, hilang, baru] = [await perangkatAkun(sub), await perangkatAkun(sub), perangkat()];
+    await a.sinkron(0, [film(1)]);
+    const kodeLama = (await hilang.buatKode()).isi.code;
+    assert.equal((await a.atur("others")).status, 200);
+    assert.equal((await hilang.sinkron(0, [film(2)])).status, 404);
+    assert.equal((await baru.sambung(kodeLama)).status, 404);
+    const { isi } = await a.sinkron();
+    assert.deepEqual([isi.devices, isi.f.map((x) => x.id)], [1, [1]]);
+    // Kode yang dibuat sesudahnya tetap berfungsi, juga setelah perangkat dikeluarkan lebih dari sekali.
+    await a.atur("others");
+    assert.equal((await baru.sambung((await a.buatKode()).isi.code)).status, 200);
+    assert.equal((await a.sinkron()).isi.devices, 2);
+  });
+
+  test("hapus akun mengosongkan database, dan hanya bisa dari perangkat yang masuk", async () => {
+    const [sub, lain] = [akunBaru(), akunBaru()];
+    const [a, b, orang, biasa] = [await perangkatAkun(sub), await perangkatAkun(sub), await perangkatAkun(lain), perangkat()];
+    await a.sinkron(0, [film(1)]);
+    await biasa.buatKode();
+    // Grup kode sambung, perangkat yang tidak terdaftar, tab lama, dan perintah ngawur.
+    assert.equal((await biasa.atur("delete")).status, 404);
+    assert.equal((await perangkat().atur("delete")).status, 404);
+    assert.equal((await a.atur("ngawur")).status, 400);
+    const tanda = a.tanda;
+    for (const salah of [orang.tanda, undefined]) {
+      a.tanda = salah;
+      assert.equal((await a.atur("delete")).status, 409);
+    }
+    a.tanda = tanda;
+    assert.ok(await grupAkun(sub).baca("f:1"));
+
+    assert.equal((await a.atur("delete")).status, 200);
+    assert.equal(a.cookie, "");
+    assert.equal(await grupAkun(sub).umur(), -2, "data akun masih ada");
+    assert.equal((await b.sinkron(0, [film(3)])).status, 404);
+    assert.equal(await grupAkun(sub).umur(), -2, "perangkat lain menghidupkan lagi akunnya");
+    assert.equal((await orang.sinkron()).status, 200);
+    assert.deepEqual(idFilm(await (await perangkatAkun(sub)).sinkron()), []);
+  });
+
   test("terlalu banyak percobaan dari satu alamat ditolak dengan alasannya", async () => {
     const [sub, alat] = [akunBaru(), perangkat()];
     await redis(["SET", `sinkron-batas:masuk:${createHash("sha256").update(alat.ip).digest("hex").slice(0, 24)}`, 99, "EX", 60]);

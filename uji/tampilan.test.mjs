@@ -99,6 +99,8 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
     ["orang", `/person/${SUTRADARA}`, "main h1"],
     ["watchlist", "/watchlist", "main a[href*='/film/904']"],
     ["catatan tontonan", "/watchlist/log", "main a[href*='/film/905']"],
+    ["kebijakan privasi", "/privacy", "main dl"],
+    ["ketentuan layanan", "/terms", "main h2"],
     ["halaman yang tidak ada", "/ngawur", "main a"],
   ]) test(`${nama} rapi di semua lebar layar`, () => rapi(alamat, isi));
 
@@ -206,6 +208,36 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
       assert.ok(await grupAkun(pertama).baca("f:1"), "daftar akun pertama ikut hilang");
     } finally {
       await Promise.all([pertama, kedua].map((sub) => grupAkun(sub).hapus()));
+    }
+  });
+
+  coba("perangkat lain dikeluarkan, lalu akunnya dihapus", { skip: tanpaRedis, simpanan: isi(1) }, async (tab) => {
+    const akun = `uji-${randomUUID()}`;
+    const kedua = await chrome.tab({ akun });
+    try {
+      tab.google.akun = akun;
+      await masuk(kedua, "digabung dengan daftar akunmu");
+      await masuk(tab, "di 2 perangkat");
+      await tab.tekan("Keluarkan perangkat lain");
+      await tab.sampai("pertanyaannya", () => document.body.innerText.includes("Hanya perangkat ini yang tetap masuk"));
+      assert.deepEqual(await tab.jalankan(periksa), []);
+      await tab.tekan("Keluarkan perangkat lain");
+      await tab.sampai("tinggal satu perangkat", () => document.body.innerText.includes("Perangkat lain sudah dikeluarkan.") && document.body.innerText.includes("di 1 perangkat"));
+      await kedua.buka("/id/watchlist");
+      await kedua.sampai("perangkat kedua keluar", () => !localStorage.getItem("movie-explorer:sync"));
+
+      await tab.tekan("Hapus akun");
+      await tab.tekan("Tidak jadi");
+      assert.ok(await grupAkun(akun).baca("f:1"), "akun terhapus padahal batal");
+      await tab.tekan("Hapus akun");
+      await tab.sampai("pertanyaannya", () => document.body.innerText.includes("Ini tidak bisa dibatalkan"));
+      assert.deepEqual(await tab.jalankan(periksa), []);
+      await tab.tekan("Hapus akun");
+      await tab.sampai("akun terhapus", () => document.body.innerText.includes("Akunmu sudah dihapus."));
+      assert.equal(await grupAkun(akun).umur(), -2);
+      assert.deepEqual(await judul(tab), [1]);
+    } finally {
+      await Promise.all([grupAkun(akun).hapus(), kedua.tutup()]);
     }
   });
 

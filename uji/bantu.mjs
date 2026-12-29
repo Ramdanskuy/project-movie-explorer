@@ -39,7 +39,7 @@ export function perangkat(alamatIp = ip()) {
   };
   const alat = {
     tanda: undefined, ip: alamatIp, minta, terima,
-    buatKode: () => minta("/api/sync/pair", { g: alat.tanda }), sambung: (code) => minta("/api/sync/join", { code }), grup: () => minta("/api/sync", undefined, { method: "GET" }),
+    buatKode: () => minta("/api/sync/pair", { g: alat.tanda }), atur: (action) => minta("/api/sync/account", { action, g: alat.tanda }), sambung: (code) => minta("/api/sync/join", { code }), grup: () => minta("/api/sync", undefined, { method: "GET" }),
     sinkron: (v = 0, f = [], s = []) => minta("/api/sync", { v, g: alat.tanda, f, s }), putus: () => minta("/api/sync", undefined, { method: "DELETE" }),
     get cookie() { return cookie; }, set cookie(isi) { cookie = isi; }, get setelan() { return setelan; },
   };

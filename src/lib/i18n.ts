@@ -310,6 +310,12 @@ const id = {
       stay: "Tidak jadi",
       left: "Sudah keluar. Daftarnya tetap ada di perangkat ini.",
       cleared: "Sudah keluar, dan daftarnya sudah dihapus dari perangkat ini.",
+      others: "Keluarkan perangkat lain",
+      othersBody: "Hanya perangkat ini yang tetap masuk, dan daftar di perangkat lain tidak lagi ikut berubah. Kalau HP-mu hilang, keluarkan juga HP itu dari akun Google-mu, karena siapa pun yang membukanya bisa masuk lagi.",
+      othersDone: "Perangkat lain sudah dikeluarkan.",
+      delete: "Hapus akun",
+      deleteBody: "Semua yang tersimpan di akun ini dihapus dari database, dan semua perangkatmu dikeluarkan. Ini tidak bisa dibatalkan. Akun Google-mu dan daftar yang sudah ada di tiap perangkat tidak ikut terhapus.",
+      deleted: "Akunmu sudah dihapus. Daftar di perangkat ini tetap ada.",
     },
   },
   explore: {
@@ -340,6 +346,7 @@ const id = {
   notFound: { title: "Halaman tidak ditemukan", body: "Alamatnya salah, atau judul ini sudah dihapus dari TMDB.", home: "Ke halaman utama" },
   loading: "Memuat",
   footer: "Data dan gambar film dari TMDB. Produk ini memakai API TMDB, tetapi tidak didukung atau disertifikasi oleh TMDB.",
+  legal: { label: "Tentang aplikasi", privacy: "Kebijakan privasi", terms: "Ketentuan layanan", updated: "Berlaku sejak" },
 };
 
 export type Dict = typeof id;
@@ -651,6 +658,12 @@ const en: Dict = {
       stay: "Never mind",
       left: "You're signed out. Your list is still on this device.",
       cleared: "You're signed out, and the list was removed from this device.",
+      others: "Sign out other devices",
+      othersBody: "Only this device stays signed in, and lists on other devices stop updating. If you lost your phone, remove it from your Google account too, because anyone who can open it could sign in again.",
+      othersDone: "Your other devices are signed out.",
+      delete: "Delete account",
+      deleteBody: "Everything stored in this account is deleted from the database, and all your devices are signed out. This can't be undone. Your Google account and the lists already on your devices are not deleted.",
+      deleted: "Your account is deleted. The list on this device is still here.",
     },
   },
   explore: {
@@ -681,6 +694,7 @@ const en: Dict = {
   notFound: { title: "Page not found", body: "The address is wrong, or this title was removed from TMDB.", home: "Go to the home page" },
   loading: "Loading",
   footer: "Film data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  legal: { label: "About this app", privacy: "Privacy policy", terms: "Terms of service", updated: "In effect since" },
 };
 
 const dictionaries: Record<Lang, Dict> = { id, en };

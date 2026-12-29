@@ -12,6 +12,7 @@ import type { Entry } from "./watchlist";
  * Sinkron tanpa akun di Upstash Redis. Satu grup perangkat adalah satu hash:
  * `f:<id>` dan `s:<id>` berisi catatan film dan serial, `d:<id>` waktu perangkat itu terakhir dipakai (dalam detik),
  * dan `v` naik setiap ada perubahan. `a` menandai grup milik akun: tidak kedaluwarsa, dan tetap ada walaupun semua perangkatnya keluar.
+ * `e` naik saat perangkat lain dikeluarkan, supaya kode sambung yang dibuat sebelumnya tidak bisa dipakai masuk lagi.
  * Kunci grup hanya ada di cookie httpOnly; database hanya menyimpan sidiknya, kecuali 10 menit saat kode sambung berlaku.
  */
 const COOKIE = "sinkron";
@@ -62,7 +63,7 @@ export async function openPairing(member: Member | null, mark: unknown) {
       redis.call('EXPIRE', KEYS[1], ARGV[5])
     elseif ARGV[7] == '0' and redis.call('HEXISTS', KEYS[1], 'a') == 1 then return 0
     end
-    redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+    redis.call('SET', KEYS[2], ARGV[2] .. '.' .. (redis.call('HGET', KEYS[1], 'e') or '0'), 'EX', ARGV[3])
     return 1`;
   const open = (who: Member, create: boolean) =>
     redis("EVAL", script, 2, groupKey(who.secret), codeKey(code), `d:${who.device}`, who.secret, CODE_SECONDS, create ? 1 : 0, GROUP_SECONDS, unixNow(), create || groupMark(who) === mark ? 1 : 0);
@@ -77,13 +78,14 @@ export async function openPairing(member: Member | null, mark: unknown) {
  * Mendaftarkan perangkat baru. Mengembalikan null bila grupnya sudah tidak ada; grup akun dibuat bila belum ada.
  * Grup yang penuh menolak perangkat baru, kecuali grup akun: di sana perangkat yang paling lama tidak dipakai dikeluarkan.
  */
-async function addDevice(secret: string, toAccount: boolean): Promise<Member | "full" | null> {
+async function addDevice(secret: string, toAccount: boolean, epoch = "0"): Promise<Member | "full" | null> {
   const member = { secret, device: newDevice() };
   const script = `
     if ARGV[4] == '1' then
       redis.call('HSETNX', KEYS[1], 'v', 0)
       redis.call('HSET', KEYS[1], 'a', 1)
       redis.call('PERSIST', KEYS[1])
+    elseif (redis.call('HGET', KEYS[1], 'e') or '0') ~= ARGV[5] then return 0
     end
     local all, devices, account = redis.call('HGETALL', KEYS[1]), {}, false
     for i = 1, #all, 2 do
@@ -99,14 +101,16 @@ async function addDevice(secret: string, toAccount: boolean): Promise<Member | "
     end
     redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
     return 1`;
-  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES, unixNow(), toAccount ? 1 : 0));
+  const joined = Number(await redis("EVAL", script, 1, groupKey(secret), `d:${member.device}`, MAX_DEVICES, unixNow(), toAccount ? 1 : 0, epoch));
   return joined === 1 ? member : joined === 2 ? "full" : null;
 }
 
 /** Kode hanya bisa dipakai sekali. Mengembalikan null bila salah atau kedaluwarsa. */
 export async function joinGroup(code: string) {
-  const secret = isCode(code) ? await redis("GETDEL", codeKey(code)) : null;
-  return typeof secret === "string" ? addDevice(secret, false) : null;
+  const saved = isCode(code) ? await redis("GETDEL", codeKey(code)) : null;
+  if (typeof saved !== "string") return null;
+  const [secret, epoch] = saved.split(".");
+  return addDevice(secret, false, epoch);
 }
 
 /** Grup akun tidak pernah penuh, jadi perangkatnya selalu diterima. */
@@ -129,6 +133,25 @@ export async function leaveGroup({ secret, device }: Member) {
     redis.call('DEL', KEYS[1])
     return 0`;
   await redis("EVAL", script, 1, groupKey(secret), `d:${device}`);
+}
+
+/** Untuk HP yang hilang: hanya perangkat ini yang tetap terdaftar. Khusus akun, seperti `deleteAccount`. */
+export async function evictOthers({ secret, device }: Member) {
+  const script = `
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 or redis.call('HEXISTS', KEYS[1], 'a') == 0 then return 0 end
+    for _, field in ipairs(redis.call('HKEYS', KEYS[1])) do
+      if string.sub(field, 1, 2) == 'd:' and field ~= ARGV[1] then redis.call('HDEL', KEYS[1], field) end
+    end
+    return redis.call('HINCRBY', KEYS[1], 'e', 1)`;
+  return Number(await redis("EVAL", script, 1, groupKey(secret), `d:${device}`)) > 0;
+}
+
+/** Menghapus salinan di server beserta semua perangkatnya. Daftar di tiap perangkat tidak disentuh. */
+export async function deleteAccount({ secret, device }: Member) {
+  const script = `
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 or redis.call('HEXISTS', KEYS[1], 'a') == 0 then return 0 end
+    return redis.call('DEL', KEYS[1])`;
+  return Number(await redis("EVAL", script, 1, groupKey(secret), `d:${device}`)) > 0;
 }
 
 // Isi kiriman berasal dari browser, jadi hanya bentuk yang dikenal yang disimpan dan diteruskan ke perangkat lain.

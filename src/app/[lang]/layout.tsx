@@ -79,6 +79,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           {children}
         </main>
         <footer className="mt-20 border-t border-line px-4 py-8 text-sm text-muted sm:px-8">
+          <p className="mb-6 max-w-[70ch] text-ink">{dict.description}</p>
           {/* Logo resmi: warna dan proporsinya tidak boleh diubah. */}
           <Image src="/tmdb.svg" alt="TMDB" width={123} height={16} unoptimized className="mb-4" />
           <p className="max-w-[70ch]">
@@ -87,7 +88,11 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
               themoviedb.org
             </a>
           </p>
-          {askReady() && <Link href={`/${lang}/ask`} className="mt-2 inline-block py-3 font-semibold text-ink underline">{dict.ask.link}</Link>}
+          <nav aria-label={dict.legal.label} className="mt-2 flex flex-wrap gap-x-6 font-semibold text-ink">
+            {askReady() && <Link href={`/${lang}/ask`} className="py-3 underline">{dict.ask.link}</Link>}
+            <Link href={`/${lang}/privacy`} className="py-3 underline">{dict.legal.privacy}</Link>
+            <Link href={`/${lang}/terms`} className="py-3 underline">{dict.legal.terms}</Link>
+          </nav>
         </footer>
         <EpisodeRunner />
         {databaseReady() && <SyncRunner />}

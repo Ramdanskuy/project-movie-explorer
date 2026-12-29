@@ -1,6 +1,6 @@
 # Arsitektur Movie Explorer
 
-Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google**. Masuk dan keluar sudah ada di kode (tahap 2), tetapi belum dinyalakan di situs publik. Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
+Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google**. Masuk, keluar, dan hapus akun sudah ada di kode (tahap 2 dan 3), tetapi belum dinyalakan di situs publik. Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
 
 Terakhir dicocokkan dengan kode: 29 Desember 2026.
 
@@ -38,6 +38,7 @@ Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya me
 - Kunci grup (acak, 32 byte) hanya ada di cookie `sinkron` yang tidak bisa dibaca JavaScript. Database menyimpan sidiknya saja, kecuali selama 10 menit saat kode sambung berlaku.
 - Kunci saja tidak cukup untuk membaca data. Perangkatnya juga harus terdaftar di grup itu.
 - Browser mengirim perubahan sejak versi terakhir. Untuk setiap judul, perubahan terbaru yang menang.
+- `e` naik saat perangkat lain dikeluarkan. Kode sambung menyimpan nilai ini, jadi kode yang dibuat sebelumnya ikut mati.
 - Setiap kiriman menyebut penanda grupnya. Kalau tidak cocok, misalnya dari tab lama setelah masuk dengan akun, kirimannya ditolak supaya daftarnya tidak masuk ke akun yang salah.
 - Batas: 10 perangkat dan 5.000 catatan per grup.
 
@@ -118,12 +119,16 @@ Baris ketiga dan keempat mencegah daftar seseorang masuk ke akun orang lain di l
 
 - Grup akun ditandai field `a` dan tidak punya masa kedaluwarsa. Grup kode sambung tetap 180 hari.
 - `d:<id>` diperbarui paling banyak sekali sehari. Perangkat ke-11 menggantikan yang paling lama tidak dipakai. Grup kode sambung tetap menolaknya.
-- Tahap 3: "Keluarkan semua perangkat lain", untuk HP yang hilang.
+- "Keluarkan perangkat lain" untuk HP yang hilang. HP yang masih masuk ke akun Google-nya bisa masuk lagi, jadi pengguna diberi tahu untuk mengeluarkannya dari Google juga.
 - Cookie kedaluwarsa setelah 180 hari tidak dibuka. Pengguna cukup masuk lagi.
 
-### Hapus akun (tahap 3)
+### Hapus akun
 
-Menghapus hash grup beserta semua perangkatnya, setelah konfirmasi. Perangkat lain berhenti tersinkron pada kunjungan berikutnya, dan daftar di perangkat masing-masing tetap ada. Data masih ada di cadangan sampai masa simpan cadangannya habis; ini harus ditulis di halaman privasi.
+Menghapus hash grup beserta semua perangkatnya, setelah konfirmasi. Perangkat lain berhenti tersinkron pada kunjungan berikutnya, dan daftar di perangkat masing-masing tetap ada. Permintaannya menyebut penanda grup, supaya tab lama tidak menghapus akun yang baru masuk. Saat cadangan database dibuat di tahap 4, masa simpannya harus ditulis di halaman privasi.
+
+### Halaman privasi dan ketentuan
+
+Isinya di `src/lib/legal.ts`, dalam dua bahasa. Setiap kali data baru disimpan, dikirim ke layanan lain, atau masa simpannya berubah, teks dan `LEGAL_DATE` di sana ikut diubah. Google mewajibkan keduanya untuk aplikasi yang dibuka ke umum, bersama halaman depan yang menjelaskan fungsinya dan domain yang terverifikasi.
 
 ### Fondasi di kode sinkron (selesai)
 
@@ -160,8 +165,8 @@ Tanpa ketiganya, tombol masuk tidak ditampilkan, seperti fitur opsional lainnya.
 Setiap tahap diuji dan bisa tayang sendiri.
 
 1. **Fondasi (selesai):** empat perubahan sinkron di atas, tanpa mengubah tampilan.
-2. **Masuk dan keluar (kode selesai):** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini. Sisanya: membuat kredensial, mencoba dengan akun Google sungguhan di laptop, lalu menyalakannya di situs publik.
-3. **Kendali pengguna:** keluarkan perangkat lain, hapus akun, dan halaman privasi dua bahasa.
+2. **Masuk dan keluar (kode selesai):** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini. Sudah dicoba dengan akun Google sungguhan di laptop.
+3. **Kendali pengguna (kode selesai):** keluarkan perangkat lain, hapus akun, halaman privasi, dan ketentuan layanan. Setelah ini tayang, barulah tombol masuk dinyalakan di situs publik, dengan proyek Google terpisah.
 4. **Siap untuk umum:** cadangan database, pemantauan galat, dan nonton bareng yang lebih hemat.
 
 Uji yang wajib ada: `state` salah ditolak, akun yang sama menghasilkan grup yang sama, daftar dua akun tidak tercampur, perangkat terakhir keluar tidak menghapus data akun, perangkat ke-11, hapus akun, dan sinkron kode sambung yang lama tetap berjalan.
@@ -177,5 +182,6 @@ Selama masih diuji, tombol masuk cukup dinyalakan di laptop. Mode *Testing* di G
 ## Sumber
 
 - [Google: OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) dan [aturan mode Testing](https://support.google.com/cloud/answer/15549945)
+- [Google: syarat aplikasi untuk umum](https://developers.google.com/identity/protocols/oauth2/policies)
 - [Google: aplikasi yang tidak wajib diverifikasi](https://support.google.com/cloud/answer/13463073)
 - [Upstash: harga dan batas](https://upstash.com/pricing/redis), [eviction](https://upstash.com/docs/redis/features/eviction), [database yang tidak dipakai](https://upstash.com/docs/redis/help/faq)

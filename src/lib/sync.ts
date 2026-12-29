@@ -167,6 +167,32 @@ export async function leaveAndClear(): Promise<SyncError | null> {
   return null;
 }
 
+const change = async (action: "others" | "delete") => (await post("/api/sync/account", { action, g: readSync()?.group })).ok;
+
+/** Mengeluarkan semua perangkat lain dari akun ini. */
+export async function evictOthers(): Promise<SyncError | null> {
+  try {
+    if (!(await change("others"))) return "failed";
+    const state = readSync();
+    if (state) writeSync({ ...state, devices: 1 });
+    return null;
+  } catch {
+    return "failed";
+  }
+}
+
+/** Menghapus akun dari server. Daftar di perangkat ini tetap ada, dan tidak lagi dianggap milik akun mana pun. */
+export async function deleteAccount(): Promise<SyncError | null> {
+  try {
+    if (!(await change("delete"))) return "failed";
+    forget();
+    writeAccount(null);
+    return null;
+  } catch {
+    return "failed";
+  }
+}
+
 /** Berhenti menyamakan perangkat ini. Daftarnya tetap ada di sini. */
 export async function disconnect(): Promise<SyncError | null> {
   try {
