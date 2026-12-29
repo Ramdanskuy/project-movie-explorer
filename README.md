@@ -80,7 +80,7 @@ Suara disimpan di [Upstash Redis](https://upstash.com/pricing/redis) dan terhapu
 1. Di Vercel, pasang integrasi Upstash for Redis dengan paket gratis, lalu hubungkan ke proyek ini. `KV_REST_API_URL` dan `KV_REST_API_TOKEN` terisi otomatis.
 2. Untuk mencobanya di laptop, salin kedua nilai itu ke `.env.local`.
 
-Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu perintah per bulan (satu layar yang terbuka memakai sekitar 900 per jam), dan database yang tidak dipakai sekitar 30 hari [dihapus oleh Upstash](https://upstash.com/docs/redis/help/faq).
+Tanpa kedua nilai itu, tombolnya tidak tampil. Paket gratis dibatasi 500 ribu perintah per bulan (satu layar nonton bareng memakai 150 sampai 900 per jam, tergantung ramainya), dan database yang tidak dipakai sekitar 30 hari [dihapus oleh Upstash](https://upstash.com/docs/redis/help/faq).
 
 ### Masuk dengan Google
 
@@ -91,6 +91,18 @@ Butuh database di atas. Tanpa ketiga nilai di bawah, tombolnya tidak tampil.
 3. Isi `ACCOUNT_KEY` dengan teks acak minimal 32 karakter, lalu simpan salinannya. Bila hilang atau diganti, semua akun terputus dari datanya.
 
 Pakai proyek Google dan `ACCOUNT_KEY` yang berbeda untuk laptop dan situs publik. Untuk aplikasi yang dibuka ke umum, [Google mewajibkan](https://developers.google.com/identity/protocols/oauth2/policies) halaman depan, kebijakan privasi, dan ketentuan layanan di domain yang terverifikasi. Halamannya ada di `/id/privacy` dan `/id/terms`; sesuaikan isinya bila kamu menjalankan salinan sendiri.
+
+## Merawat situs publik
+
+Jalankan dari folder proyek. Semuanya membaca alamat database dari `.env.local`.
+
+| Perintah | Hasil |
+|---|---|
+| `npm run galat` | Galat 14 hari terakhir di situs publik |
+| `npm run cadangan` | Salinan semua daftar yang tersinkron, di folder `cadangan` |
+| `npm run pulihkan -- cadangan/<berkas>` | Daftar yang hilang dari database. Tambahkan `--jalankan` untuk mengembalikannya |
+
+Cara kerja dan batasnya ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
 
 ## Uji otomatis
 
@@ -120,6 +132,8 @@ Setiap push ke `main` dan setiap pull request diuji di GitHub Actions: lint, bui
 | `src/lib/access.ts` | Kode akses untuk asisten |
 | `src/lib/room.ts` | Ruang nonton bareng: membuat, membaca, serta mencatat suara dan selera di Redis |
 | `src/lib/redis.ts` | Akses ke Redis, dipakai nonton bareng dan sinkron |
+| `src/lib/errors.ts` | Hitungan galat per hari di Redis, tanpa data pengguna |
+| `alat/database.mjs` | Alat pemilik: cadangan, pemulihan, dan catatan galat |
 | `src/lib/store.ts` | Daftar di perangkat, lengkap dengan waktu ubah dan penggabungannya |
 | `src/lib/sync.ts` | Sinkron di browser: kapan mengirim dan menerima perubahan |
 | `src/lib/account.ts` | Masuk dengan Google dan kunci grup milik akun |

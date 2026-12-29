@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { report } from "./errors";
 import { isLang } from "./i18n";
 import { readFilter, readSeriesFilter, toKind, writeFilter } from "./query";
 import { callerIp } from "./redis";
@@ -21,7 +22,7 @@ export async function createTogether(_: CreateState, form: FormData): Promise<Cr
   try {
     code = await createRoom(kind, ids, filter, callerIp(await headers()));
   } catch (error) {
-    console.error("Nonton bareng:", error instanceof Error ? error.message : error);
+    report("Nonton bareng", error);
     return "failed";
   }
   if (!code) return "limit";

@@ -1,4 +1,5 @@
 import "server-only";
+import { report } from "./errors";
 import { cacheLife } from "next/cache";
 import { MAX_RATED, parseIds, RATED_COOKIES } from "./cookies";
 import { GENRES, t, TV_GENRES, type Lang } from "./i18n";
@@ -183,7 +184,7 @@ async function personalize(lang: Lang, set: number, skip: Set<number>, rated: Ra
     .then(([liked, disliked]) => (liked.length + disliked.length > 0 ? findPersonal(lang, skip, liked, disliked, source) : null))
     // Selera hanya mempertajam urutan; bila gagal dibaca, pilihan biasa tetap tampil.
     .catch((error) => {
-      console.error("Selera:", error instanceof Error ? error.message : error);
+      report("Selera", error);
       return null;
     });
   const [{ picks, next }, found] = await Promise.all([popular, personal]);

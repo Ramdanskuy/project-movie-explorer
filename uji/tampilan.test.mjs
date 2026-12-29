@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { buatRuang, grupAkun, ip, tanpaRedis } from "./bantu.mjs";
+import { buatRuang, grupAkun, ip, tanpaRedis, teman } from "./bantu.mjs";
 import { JUDUL_PANJANG, hari, RAHASIA, SUTRADARA } from "./data.mjs";
 import { GAMBAR, nyalakan, tanpaChrome } from "./peramban.mjs";
 
@@ -150,6 +150,59 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
     await tab.tekan("Tersimpan");
     await tab.sampai("tombolnya kembali", () => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Simpan"));
     assert.deepEqual(await catatan(), { ...lama, again: false });
+  });
+
+  coba("ruang yang sepi dibaca makin jarang, lalu cepat lagi saat disentuh", { skip: tanpaRedis }, async (tab) => {
+    const { kode, ids } = await buatRuang();
+    await tab.buka("/id");
+    // Jam browser dimajukan, dan jeda yang dipasang halaman dicatat, supaya ujinya tidak perlu menunggu bermenit-menit.
+    await tab.jalankan((kode) => {
+      const [jam, pasang] = [Date.now, window.setTimeout];
+      window.maju = 0;
+      window.jeda = [];
+      Date.now = () => jam() + window.maju;
+      window.setTimeout = (isi, ms, ...lain) => { if (ms >= 4000) window.jeda.push(ms); return pasang(isi, ms >= 4000 ? 300 : ms, ...lain); };
+      window.next.router.push(`/id/together/${kode}`);
+    }, kode);
+    // Jawaban pertama selalu dihitung sebagai perubahan, jadi jamnya baru dimajukan setelah itu.
+    await tab.sampai("jeda pendek", () => window.jeda.length > 1 && window.jeda.at(-1) === 4000);
+    await tab.jalankan(() => { window.maju = 2 * 60_000; });
+    await tab.sampai("jeda sedang", () => window.jeda.at(-1) === 10_000);
+    await tab.jalankan(() => { window.maju = 10 * 60_000; });
+    await tab.sampai("jeda panjang", () => window.jeda.at(-1) === 30_000);
+    await tab.jalankan(() => document.querySelector("h1").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    await tab.sampai("cepat lagi setelah disentuh", () => window.jeda.at(-1) === 4000);
+    await tab.jalankan(() => { window.maju = 20 * 60_000; });
+    await tab.sampai("jeda panjang lagi", () => window.jeda.at(-1) === 30_000);
+    await teman().pilih(kode, [ids[0]]);
+    await tab.sampai("suara baru tampil dan jedanya pendek", () => document.body.innerText.includes("1 orang") && window.jeda.at(-1) === 4000);
+    await tab.jalankan(() => window.next.router.push("/id/watchlist"));
+    await tab.sampai("halaman watchlist", () => location.pathname === "/id/watchlist");
+    const jumlah = () => tab.jalankan(() => window.jeda.length);
+    await new Promise((lanjut) => setTimeout(lanjut, 500));
+    const awal = await jumlah();
+    await new Promise((lanjut) => setTimeout(lanjut, 900));
+    assert.equal(await jumlah(), awal, "masih membaca setelah ruangnya ditinggalkan");
+  });
+
+  test("galat di browser dilaporkan sekali, dan galat ekstensi diabaikan", async () => {
+    const tab = await chrome.tab({});
+    try {
+      await tab.buka("/id");
+      const kiriman = await tab.jalankan(async () => {
+        const asli = window.fetch;
+        const kiriman = [];
+        window.fetch = (alamat, opsi) => (alamat === "/api/errors" ? (kiriman.push(JSON.parse(opsi.body)), Promise.resolve(new Response(null, { status: 204 }))) : asli(alamat, opsi));
+        const lempar = (pesan, filename) => window.dispatchEvent(new ErrorEvent("error", { error: new Error(pesan), filename }));
+        lempar("rusak", `${location.origin}/a.js`);
+        lempar("rusak", `${location.origin}/a.js`);
+        lempar("ekstensi", "chrome-extension://abc/a.js");
+        return kiriman;
+      });
+      assert.deepEqual(kiriman, [{ message: "Error: rusak", page: "/id" }]);
+    } finally {
+      await tab.tutup();
+    }
   });
 
   /** Menekan tombol masuk dan menunggu kembali dari Google, sampai panelnya menampilkan `teks`. */

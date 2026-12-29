@@ -17,7 +17,11 @@ import { FollowButton, SaveButton } from "./list-buttons";
 import { Message } from "./message";
 import { Poster } from "./poster";
 
-const POLL = 4000;
+/**
+ * Jeda sebelum suara dibaca lagi. Ruang yang sepi dibaca makin jarang, karena tiap pembacaan memakai jatah database.
+ * `quiet` adalah lama sejak terakhir ada perubahan atau sentuhan.
+ */
+const pause = (quiet: number) => (quiet < 60_000 ? 4000 : quiet < 300_000 ? 10_000 : 30_000);
 const wordsFor = (kind: Kind, lang: Lang) => ({ ...t(lang).together, ...(kind === "series" && t(lang).series.together) });
 
 function ShareButton({ kind, lang }: { kind: Kind; lang: Lang }) {
@@ -138,9 +142,15 @@ export function Together({ kind, time, films: offered, extra, lang, code, initia
   const unsent = useRef<number[] | null>(null);
   const busy = useRef(false);
   const shown = useRef(initial.extra.join());
+  const last = useRef("");
+  /** Kembali membaca dengan jeda terpendek. */
+  const wake = useRef(() => {});
 
   const receive = useCallback((reply: Reply) => {
     setOthers(reply);
+    const now = JSON.stringify(reply);
+    if (now !== last.current) wake.current();
+    last.current = now;
     // Judul dan gambarnya disusun di server, jadi halaman dimuat ulang hanya saat daftarnya berubah.
     if (reply.extra.join() !== shown.current) {
       shown.current = reply.extra.join();
@@ -179,12 +189,36 @@ export function Together({ kind, time, films: offered, extra, lang, code, initia
   const closed = problem === "closed";
   useEffect(() => {
     if (closed) return;
-    const tick = () => document.visibilityState === "visible" && void sync();
-    const timer = setInterval(tick, POLL);
-    document.addEventListener("visibilitychange", tick);
+    let timer: ReturnType<typeof setTimeout>;
+    let moved = Date.now();
+    let stopped = false;
+    const plan = () => {
+      clearTimeout(timer);
+      if (stopped) return;
+      // Tab yang tidak terlihat berhenti membaca sampai dibuka lagi.
+      if (document.visibilityState === "visible") timer = setTimeout(() => void sync().then(plan), pause(Date.now() - moved));
+    };
+    const touched = () => {
+      const slow = pause(Date.now() - moved) > pause(0);
+      moved = Date.now();
+      // Jadwal yang sudah rapat dibiarkan, supaya ketukan beruntun tidak terus menundanya.
+      if (slow) plan();
+    };
+    const visit = () => {
+      moved = Date.now();
+      plan();
+      if (document.visibilityState === "visible") void sync();
+    };
+    wake.current = touched;
+    plan();
+    document.addEventListener("visibilitychange", visit);
+    document.addEventListener("pointerdown", touched);
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
+      stopped = true;
+      wake.current = () => {};
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visit);
+      document.removeEventListener("pointerdown", touched);
     };
   }, [sync, closed]);
 
@@ -193,6 +227,7 @@ export function Together({ kind, time, films: offered, extra, lang, code, initia
     const now = unsent.current ?? mine;
     const next = now.includes(id) ? now.filter((m) => m !== id) : [...now, id];
     setMine(next);
+    wake.current();
     unsent.current = next;
     void sync();
   }

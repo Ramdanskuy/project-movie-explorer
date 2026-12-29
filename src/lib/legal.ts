@@ -29,6 +29,8 @@ export const PRIVACY: Record<Lang, LegalDoc> = {
           ["Sinkron dengan akun Google", "Salinan yang sama, disimpan sampai kamu menghapus akunmu."],
           ["Nonton bareng", "Judul yang dipilih, suara, dan selera yang kamu ikutkan, dengan nomor acak tanpa nama. Terhapus setelah 24 jam. Siapa pun yang punya tautan ruangnya bisa ikut."],
           ["Batas percobaan", "Alamat IP yang sudah disamarkan, paling lama satu jam, untuk mencegah penyalahgunaan."],
+          ["Laporan galat", "Saat aplikasi bermasalah, pesan teknis, jenis halaman, dan jumlah kejadiannya dicatat selama 14 hari. Alamat IP, akun, dan isi daftarmu tidak ikut dicatat."],
+          ["Cadangan", "Salinan daftar yang tersinkron, disimpan pengelola paling lama 30 hari untuk memulihkan data bila database rusak."],
         ],
       },
       {
@@ -52,8 +54,8 @@ export const PRIVACY: Record<Lang, LegalDoc> = {
       {
         title: "Menghapus datamu",
         list: [
-          ["Akun Google", "Buka Watchlist, lalu pilih Hapus akun. Isinya langsung dihapus dari database, dan semua perangkat dikeluarkan."],
-          ["Sinkron dengan kode", "Pilih Putuskan perangkat ini di setiap perangkat. Salinannya terhapus saat perangkat terakhir diputuskan."],
+          ["Akun Google", "Buka Watchlist, lalu pilih Hapus akun. Isinya langsung dihapus dari database, dan semua perangkat dikeluarkan. Salinan di cadangan ikut hilang paling lama 30 hari kemudian."],
+          ["Sinkron dengan kode", "Pilih Putuskan perangkat ini di setiap perangkat. Salinannya terhapus saat perangkat terakhir diputuskan, dan dari cadangan paling lama 30 hari kemudian."],
           ["Di perangkat", "Hapus data situs ini lewat pengaturan browsermu."],
         ],
         body: ["Karena kami tidak menyimpan nama atau email, kami tidak bisa mengetahui akun mana yang milikmu. Jadi penghapusan hanya bisa dilakukan olehmu sendiri dari aplikasi."],
@@ -82,6 +84,8 @@ export const PRIVACY: Record<Lang, LegalDoc> = {
           ["Sync with a Google account", "The same copy, kept until you delete your account."],
           ["Watching together", "The chosen titles, votes, and any taste you share, under a random number and no name. Deleted after 24 hours. Anyone with the room's link can join."],
           ["Attempt limits", "A disguised form of your IP address, for up to one hour, to prevent abuse."],
+          ["Error reports", "When something breaks, the technical message, the type of page, and how often it happened are kept for 14 days. Your IP address, account, and lists are not recorded."],
+          ["Backups", "A copy of synced lists, kept by the operator for up to 30 days to restore data if the database fails."],
         ],
       },
       {
@@ -105,8 +109,8 @@ export const PRIVACY: Record<Lang, LegalDoc> = {
       {
         title: "Deleting your data",
         list: [
-          ["Google account", "Open Watchlist, then choose Delete account. Its contents are removed from the database right away, and all devices are signed out."],
-          ["Sync with a code", "Choose Unlink this device on every device. The copy is deleted when the last one is unlinked."],
+          ["Google account", "Open Watchlist, then choose Delete account. Its contents are removed from the database right away, and all devices are signed out. Copies in backups are gone within 30 days."],
+          ["Sync with a code", "Choose Unlink this device on every device. The copy is deleted when the last one is unlinked, and is gone from backups within 30 days."],
           ["On your device", "Clear this site's data in your browser settings."],
         ],
         body: ["We don't store names or emails, so we can't tell which account is yours. That means only you can delete it, from within the app."],

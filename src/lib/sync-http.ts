@@ -1,11 +1,12 @@
 import "server-only";
+import { report } from "./errors";
 
 const MAX_BODY = 512 * 1024;
 
 export const json = (body: object) => Response.json(body, { headers: { "Cache-Control": "no-store" } });
 export const bad = (status: number) => new Response(null, { status });
 export function failed(error: unknown) {
-  console.error("Sinkron:", error instanceof Error ? error.message : error);
+  report("Sinkron", error);
   return bad(503);
 }
 

@@ -1,6 +1,6 @@
 # Arsitektur Movie Explorer
 
-Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google**. Masuk, keluar, dan hapus akun sudah ada di kode (tahap 2 dan 3), tetapi belum dinyalakan di situs publik. Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
+Dokumen ini berisi dua hal: susunan yang **sudah berjalan**, dan rancangan **akun Google**. Masuk dengan Google sudah menyala di situs publik sejak 29 Desember 2026. Keputusan produk ada di [PRODUCT.md](../PRODUCT.md), desain tampilan di [DESIGN.md](../DESIGN.md).
 
 Terakhir dicocokkan dengan kode: 29 Desember 2026.
 
@@ -12,7 +12,8 @@ flowchart LR
   N --> T["TMDB<br/>data film dan serial"]
   N --> G["Gemini<br/>asisten, pakai kode"]
   N --> R[("Upstash Redis<br/>nonton bareng dan sinkron")]
-  N -. belum dinyalakan .-> A["Google<br/>masuk dengan akun"]
+  N --> A["Google<br/>masuk dengan akun"]
+  L["Laptop pemilik<br/>cadangan dan catatan galat"] --> R
 ```
 
 Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya menyimpan salinan kalau pengguna memilih sinkron. Jadi aplikasi tetap bisa dipakai tanpa akun, dan tetap berjalan saat database mati.
@@ -30,6 +31,8 @@ Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya me
 | Kode sambung | Redis, `sinkron-kode:<sidik kode>` | 10 menit, sekali pakai |
 | Ruang nonton bareng | Redis, `bareng:<kode>` | 24 jam |
 | Hitungan batas percobaan | Redis, memakai sidik alamat IP | 10 menit sampai 1 jam |
+| Hitungan galat | Redis, `galat:<publik atau lokal>:<tanggal>` | 14 hari |
+| Cadangan daftar yang tersinkron | Folder `cadangan` di laptop pemilik | 30 hari |
 | Data film dari TMDB | Cache Next.js | Jam sampai hari |
 
 ### Sinkron
@@ -41,6 +44,27 @@ Prinsipnya: **daftar milik pengguna tersimpan di perangkatnya**. Server hanya me
 - `e` naik saat perangkat lain dikeluarkan. Kode sambung menyimpan nilai ini, jadi kode yang dibuat sebelumnya ikut mati.
 - Setiap kiriman menyebut penanda grupnya. Kalau tidak cocok, misalnya dari tab lama setelah masuk dengan akun, kirimannya ditolak supaya daftarnya tidak masuk ke akun yang salah.
 - Batas: 10 perangkat dan 5.000 catatan per grup.
+
+### Nonton bareng
+
+Suara dibaca ulang tiap 4 detik. Setelah semenit tanpa perubahan atau sentuhan jedanya menjadi 10 detik, dan setelah lima menit 30 detik. Tab yang tidak terlihat berhenti membaca. Layar yang dibiarkan terbuka sejam memakai sekitar 150 perintah database, dari sebelumnya 900.
+
+### Catatan galat
+
+- `src/lib/errors.ts` menghitung galat per hari, karena log Vercel paket gratis hanya bertahan satu jam. Dibaca dengan `npm run galat`.
+- Sumbernya tiga: galat yang ditangani (`report`), galat server yang tidak ditangani (`src/instrumentation.ts`), dan galat di browser (`src/instrumentation-client.ts` lewat `/api/errors`).
+- Pesannya disaring dulu: kutipan, alamat lengkap, email, alamat IP, dan deretan yang mirip kunci dibuang.
+- Batasnya 20 catatan per menit per server, 100 jenis per hari, dan 20 laporan browser per 10 menit per alamat IP. Jadi angkanya adalah jumlah minimal.
+- Bila database sendiri yang mati, galatnya hanya ada di log Vercel.
+
+### Cadangan
+
+- `npm run cadangan` menyalin semua grup sinkron ke satu berkas dan menghapus cadangan yang lebih tua dari 30 hari. Bila database kosong, perintahnya gagal dan cadangan lama dibiarkan.
+- `npm run pulihkan -- <berkas>` hanya menampilkan daftar yang hilang. Dengan `--jalankan`, daftar itu dikembalikan. Yang masih ada di database tidak disentuh.
+- Akun yang sengaja dihapus pemiliknya juga terlihat "hilang". Pulihkan hanya setelah database benar-benar rusak.
+- Berkasnya berisi daftar tontonan pengguna, tanpa nama dan email. Jangan dibagikan, dan jangan dimasukkan ke git.
+- Kunci grup tidak ikut tersimpan. Pengguna akun Google cukup masuk lagi, asalkan `ACCOUNT_KEY` tidak berubah.
+- Pemulihan bawaan Upstash menghapus seluruh isi database lebih dulu. Pakai hanya bila semuanya hilang.
 
 ### Pengaman
 
@@ -124,7 +148,7 @@ Baris ketiga dan keempat mencegah daftar seseorang masuk ke akun orang lain di l
 
 ### Hapus akun
 
-Menghapus hash grup beserta semua perangkatnya, setelah konfirmasi. Perangkat lain berhenti tersinkron pada kunjungan berikutnya, dan daftar di perangkat masing-masing tetap ada. Permintaannya menyebut penanda grup, supaya tab lama tidak menghapus akun yang baru masuk. Saat cadangan database dibuat di tahap 4, masa simpannya harus ditulis di halaman privasi.
+Menghapus hash grup beserta semua perangkatnya, setelah konfirmasi. Perangkat lain berhenti tersinkron pada kunjungan berikutnya, dan daftar di perangkat masing-masing tetap ada. Permintaannya menyebut penanda grup, supaya tab lama tidak menghapus akun yang baru masuk. Salinannya di cadangan hilang paling lama 30 hari kemudian, dan itu tertulis di halaman privasi.
 
 ### Halaman privasi dan ketentuan
 
@@ -156,27 +180,26 @@ Tanpa ketiganya, tombol masuk tidak ditampilkan, seperti fitur opsional lainnya.
 | `ACCOUNT_KEY` bocor | Belum cukup untuk membaca data, karena perangkat harus terdaftar | Tetap diperlakukan sebagai rahasia |
 | Akun Google pengguna hilang | Tidak bisa masuk dari perangkat baru | Perangkat yang masih tersambung bisa memakai kode sambung |
 | Database penuh (paket gratis 250 MB) | Data baru ditolak | Pantau ukurannya; jangan nyalakan *eviction*, karena akan menghapus data akun |
-| Jatah 500 ribu perintah per bulan habis | Sinkron dan nonton bareng berhenti; daftar di perangkat tetap jalan | Nonton bareng paling boros (sekitar 900 per jam per layar), jadi dihemat lebih dulu |
+| Jatah 500 ribu perintah per bulan habis | Sinkron dan nonton bareng berhenti; daftar di perangkat tetap jalan | Nonton bareng paling boros, jadi ruang yang sepi dibaca makin jarang |
 | Database tidak dipakai sekitar 30 hari | Dihapus Upstash pada paket gratis | Hilang risikonya selama ada pemakai rutin |
-| Database rusak atau terhapus | Data akun hilang, kecuali yang masih ada di perangkat | Cadangan harian sebelum dibuka untuk umum |
+| Database rusak atau terhapus | Data akun hilang, kecuali yang masih ada di perangkat | `npm run cadangan` secara rutin |
 
 ## Tahapan
 
 Setiap tahap diuji dan bisa tayang sendiri.
 
 1. **Fondasi (selesai):** empat perubahan sinkron di atas, tanpa mengubah tampilan.
-2. **Masuk dan keluar (kode selesai):** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini. Sudah dicoba dengan akun Google sungguhan di laptop.
-3. **Kendali pengguna (kode selesai):** keluarkan perangkat lain, hapus akun, halaman privasi, dan ketentuan layanan. Setelah ini tayang, barulah tombol masuk dinyalakan di situs publik, dengan proyek Google terpisah.
-4. **Siap untuk umum:** cadangan database, pemantauan galat, dan nonton bareng yang lebih hemat.
+2. **Masuk dan keluar (selesai):** alur Google, penggabungan daftar, dan pertanyaan saat akun berbeda. Google ditiru di `uji/tiruan.mjs`, seperti TMDB dan Gemini. Sudah dicoba dengan akun Google sungguhan.
+3. **Kendali pengguna (selesai):** keluarkan perangkat lain, hapus akun, halaman privasi, dan ketentuan layanan. Tombol masuk dinyalakan setelah ini tayang, dengan proyek Google terpisah untuk situs publik.
+4. **Siap untuk umum (kode selesai):** cadangan database, catatan galat, dan nonton bareng yang lebih hemat. Pencadangannya belum berjalan otomatis.
 
 Uji yang wajib ada: `state` salah ditolak, akun yang sama menghasilkan grup yang sama, daftar dua akun tidak tercampur, perangkat terakhir keluar tidak menghapus data akun, perangkat ke-11, hapus akun, dan sinkron kode sambung yang lama tetap berjalan.
 
-Selama masih diuji, tombol masuk cukup dinyalakan di laptop. Mode *Testing* di Google dibatasi 100 pengguna yang didaftarkan. Karena hanya meminta `openid`, verifikasi aplikasi tidak wajib, kecuali kalau nama dan logo ingin tampil di halaman persetujuan Google.
+Laptop memakai proyek Google sendiri dalam mode *Testing*, yang dibatasi 100 pengguna yang didaftarkan. Karena hanya meminta `openid`, verifikasi aplikasi tidak wajib, kecuali kalau nama dan logo ingin tampil di halaman persetujuan Google.
 
 ## Belum diputuskan
 
-- **Tempat cadangan database.** Pilihannya fitur cadangan Upstash (perlu dicek apakah tersedia di paket gratis) atau homeserver yang mengambil salinan setiap hari. Artifact GitHub tidak cocok: repositori ini publik, jadi siapa pun yang punya akun GitHub bisa mengunduhnya.
-- **Alat pemantau galat.** Dipilih di tahap 4.
+- **Pencadangan otomatis.** Pilihannya jadwal di laptop atau homeserver, ditambah cadangan harian Upstash (disimpan 1 atau 3 hari; perlu dicek apakah tersedia di paket gratis). Artifact GitHub tidak cocok: repositori ini publik, jadi siapa pun yang punya akun GitHub bisa mengunduhnya.
 - **Dipakai komersial atau tidak.** Bila ya, syarat Vercel, TMDB, dan Gemini harus diperiksa ulang lebih dulu.
 
 ## Sumber

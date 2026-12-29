@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { parseIds, SKIP_COOKIE, SKIP_SERIES_COOKIE } from "@/lib/cookies";
+import { report } from "@/lib/errors";
 import { isLang } from "@/lib/i18n";
 import { isCode, isVoter, MAX_EXTRA, MAX_FILMS, readIds, readRoom, shareTaste, togetherReady, vote, VOTER_COOKIE, type Room } from "@/lib/room";
 import { readRated } from "@/lib/taste";
@@ -8,7 +9,7 @@ const reply = (room: Room | null) =>
   room ? Response.json({ others: room.others, voters: room.voters, tastes: room.tastes, extra: room.extra.map(({ id }) => id) }, { headers: { "Cache-Control": "no-store" } }) : new Response(null, { status: 404 });
 
 function failed(error: unknown) {
-  console.error("Nonton bareng:", error instanceof Error ? error.message : error);
+  report("Nonton bareng", error);
   return new Response(null, { status: 503 });
 }
 

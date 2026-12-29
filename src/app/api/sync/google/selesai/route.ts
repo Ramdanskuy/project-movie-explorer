@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { accountReady, finishLogin, LOGIN_COOKIE } from "@/lib/account";
+import { report } from "@/lib/errors";
 import { callerIp } from "@/lib/redis";
 import { bad } from "@/lib/sync-http";
 import { LOGIN_PATH } from "@/lib/sync-items";
@@ -28,7 +29,7 @@ export async function GET({ nextUrl, headers }: NextRequest) {
     if (before) await leaveGroup(before).catch(() => {}); // Sambungan lama; tidak boleh menggagalkan yang baru.
     return back("ok");
   } catch (error) {
-    console.error("Masuk:", error instanceof Error ? error.message : error);
+    report("Masuk", error);
     return back("gagal");
   }
 }
