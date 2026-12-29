@@ -223,6 +223,8 @@ describe("tampilan di browser", { skip: tanpaChrome, concurrency: 4, timeout: 18
       assert.deepEqual(await tab.jalankan(periksa), []);
       await tab.tekan("Keluarkan perangkat lain");
       await tab.sampai("tinggal satu perangkat", () => document.body.innerText.includes("Perangkat lain sudah dikeluarkan.") && document.body.innerText.includes("di 1 perangkat"));
+      // Aplikasi tidak menyamakan ulang dalam 3 detik, jadi waktunya dimundurkan seolah baru dibuka lagi nanti.
+      await kedua.jalankan((kunci) => localStorage.setItem(kunci, JSON.stringify({ ...JSON.parse(localStorage.getItem(kunci)), last: 0 })), "movie-explorer:sync");
       await kedua.buka("/id/watchlist");
       await kedua.sampai("perangkat kedua keluar", () => !localStorage.getItem("movie-explorer:sync"));
 
