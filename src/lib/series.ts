@@ -91,7 +91,9 @@ export async function findNext({ id, season, episode }: Place): Promise<Omit<Che
 
 export async function getSeries(lang: Lang, id: number): Promise<Series | null> {
   "use cache";
-  cacheLife("hours");
+  // Sehari, bukan sejam: halaman serial yang tersimpan ditulis ulang mengikuti umur ini.
+  // Kabar episode baru tidak ikut melambat, karena memakai getAiring dan getSeason.
+  cacheLife("days");
 
   const raw = await tmdb<RawDetail>(`/tv/${id}`, {
     language: LANGUAGE,

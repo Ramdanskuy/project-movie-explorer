@@ -16,7 +16,7 @@ import { href, SERVICES } from "@/lib/query";
 import { field as paint, secondary } from "@/lib/styles";
 import { getPicks } from "@/lib/tmdb";
 
-/** Kepala halaman dan biografinya disimpan setelah kunjungan pertama. Minimal satu contoh wajib ada saat build. */
+/** Hanya contoh ini yang disimpan per halaman, karena minimal satu wajib ada saat build. Sisanya seperti halaman film. */
 export const generateStaticParams = () => [{ id: "525" }];
 
 type Props = PageProps<"/[lang]/person/[id]">;

@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
-  partialPrefetching: true,
+  // Sengaja mati. Bila menyala, setiap film, serial, dan orang yang baru dikunjungi (juga oleh perayap)
+  // ditulis ke cache ISR, yang jatahnya terbatas di Vercel. Prefetch parsialnya diatur di layout.tsx.
+  partialPrefetching: false,
   images: {
     // TMDB sudah menyediakan beberapa ukuran, jadi tidak perlu dioptimasi ulang.
     loader: "custom",

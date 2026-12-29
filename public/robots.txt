@@ -1,0 +1,23 @@
+# Setiap halaman yang dirayapi memakai jatah server, jadi perayap cukup membuka halaman utama.
+
+# Pratinjau tautan yang dibagikan orang tetap boleh membuka semua halaman.
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: WhatsApp
+User-agent: TelegramBot
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: LinkedInBot
+Disallow: /api/
+
+User-agent: *
+Disallow: /api/
+Disallow: /*/film/
+Disallow: /*/series/
+Disallow: /*/person/
+Disallow: /*/together/
+Disallow: /*/explore
+Disallow: /*/ask
+Disallow: /id?
+Disallow: /en?
+Disallow: /*/series?

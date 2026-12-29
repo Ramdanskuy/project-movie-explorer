@@ -103,6 +103,17 @@ test("halaman film lengkap", async () => {
   assert.ok((await buka("/en/film/2")).html.includes("English overview 2."));
 });
 
+// Penjaga jatah cache ISR: lihat partialPrefetching di next.config.ts.
+test("halaman yang tidak dibuat saat build tidak disimpan per alamat", async () => {
+  await buka("/id/film/79");
+  // Bila setelan itu menyala lagi, penyimpanannya berjalan di belakang layar sesudah kunjungan pertama.
+  await new Promise((lanjut) => setTimeout(lanjut, 3000));
+  const { headers, html } = await buka("/id/film/79");
+  assert.ok(html.includes("Film Uji 79"));
+  assert.equal(headers.get("x-nextjs-cache"), null);
+  assert.match((await buka("/robots.txt")).html, /Disallow: \/\*\/film\//);
+});
+
 test("alamat yang tidak ada diberi tahu", async () => {
   for (const alamat of ["/id/film/999999999", "/id/film/abc"]) assert.match((await buka(alamat)).html, /Halaman tidak ditemukan/, alamat);
   // Teks halaman ini baru disusun di browser, jadi yang diperiksa statusnya.

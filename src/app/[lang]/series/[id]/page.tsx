@@ -9,7 +9,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { getSeries, getTonightSeries } from "@/lib/series";
 
-/** Sama seperti halaman film: disimpan setelah kunjungan pertama, jadi tidak boleh membaca cookie. */
+/** Sama seperti halaman film: hanya pilihan malam ini yang disimpan, dan tidak boleh membaca cookie. */
 export async function generateStaticParams() {
   const { picks } = await getTonightSeries("id", { time: "120", on: [], set: 0 }, new Set());
   return picks.map(({ id }) => ({ id: String(id) }));

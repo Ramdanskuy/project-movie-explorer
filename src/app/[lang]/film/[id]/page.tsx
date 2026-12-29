@@ -14,8 +14,8 @@ import { getLang } from "@/lib/lang";
 import { getFilm, getTonight } from "@/lib/tmdb";
 
 /**
- * Film di pilihan malam ini dibuat saat build. Film lain dibuat pada kunjungan pertama, lalu disimpan di server terdekat.
- * Supaya itu bisa terjadi, halaman ini tidak boleh membaca cookie atau searchParams.
+ * Film di pilihan malam ini dibuat saat build dan disimpan di server terdekat. Film lain disusun setiap kali dikunjungi,
+ * tanpa disimpan per halaman (lihat next.config.ts). Halaman ini tidak boleh membaca cookie atau searchParams.
  */
 export async function generateStaticParams() {
   const { picks } = await getTonight("id", { on: [], set: 0 }, new Set());

@@ -20,6 +20,9 @@ import "./globals.css";
 const archivo = Archivo({ subsets: ["latin", "latin-ext"], variable: "--font-archivo" });
 const passion = Passion_One({ subsets: ["latin", "latin-ext"], weight: ["400", "700"], variable: "--font-passion" });
 
+/** Tautan cukup memuat kerangka halaman tujuannya. Alasan tidak memakai setelan global ada di next.config.ts. */
+export const prefetch = "partial";
+
 export const generateStaticParams = () => LANGS.map((lang) => ({ lang }));
 
 export async function generateMetadata(): Promise<Metadata> {
