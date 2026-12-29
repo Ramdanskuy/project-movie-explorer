@@ -32,6 +32,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t(lang).description,
     manifest: `/${lang}/app.webmanifest`,
     appleWebApp: { title: "Movie Explorer" },
+    // Bukti kepemilikan alamat di Google Search Console, syarat masuk dengan Google. Bukan rahasia, dan jangan dihapus.
+    verification: { google: "XM9H8kOivjFSyQNThPRwumJa0yH9qcRxOwZWBizTS3k" },
   };
 }
 
